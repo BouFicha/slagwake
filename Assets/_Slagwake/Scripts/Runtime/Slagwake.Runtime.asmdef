@@ -1,0 +1,6 @@
+{
+    "name": "Slagwake.Runtime",
+    "rootNamespace": "Slagwake",
+    "references": ["Unity.InputSystem"],
+    "autoReferenced": true
+}

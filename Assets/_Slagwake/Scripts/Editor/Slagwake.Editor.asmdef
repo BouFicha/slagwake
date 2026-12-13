@@ -1,0 +1,6 @@
+{
+    "name": "Slagwake.Editor",
+    "rootNamespace": "Slagwake.Editor",
+    "references": ["Slagwake.Runtime", "Unity.InputSystem"],
+    "includePlatforms": ["Editor"]
+}
