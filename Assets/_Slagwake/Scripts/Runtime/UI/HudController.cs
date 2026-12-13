@@ -157,6 +157,7 @@ namespace Slagwake
             var from = -hit.Direction;
             var fwd = new Vector3(cam.forward.x, 0f, cam.forward.z);
             var dir = new Vector3(from.x, 0f, from.z);
+            if (dir.sqrMagnitude < 0.01f) return; // from below or above (hazards): no direction to show
             var angle = Vector3.SignedAngle(fwd, dir, Vector3.up);
             damageArc.style.rotate = new Rotate(angle);
             damageLeft = DamageArcTime;

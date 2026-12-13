@@ -89,8 +89,7 @@ def main():
 
     editor = glob.glob(os.path.join(scripts, "Editor", "**", "*.cs"), recursive=True)
     if editor:
-        editor_refs = [os.path.join(DATA, "Managed", "UnityEditor.dll"),
-                       *glob.glob(os.path.join(DATA, "Managed", "UnityEngine", "UnityEditor.*Module.dll")),
+        editor_refs = [*glob.glob(os.path.join(DATA, "Managed", "UnityEngine", "UnityEditor.*Module.dll")),
                        out, input_dll]
         global DEFINES
         DEFINES = DEFINES + ["UNITY_EDITOR", "UNITY_EDITOR_WIN"]
