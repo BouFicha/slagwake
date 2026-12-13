@@ -46,3 +46,14 @@ __pycache__/
 /Assets/_Slagwake/ThirdParty/**/*.*
 !/Assets/_Slagwake/ThirdParty/**/*.meta
 
+# Built by the editor scripts (Slagwake.Editor.Batch.BuildMaps) and tools/make_audio.py: rebuild, don't commit
+/Assets/_Slagwake/Generated/
+/Assets/_Slagwake/Generated.meta
+/Assets/_Slagwake/Scenes/
+/Assets/_Slagwake/Scenes.meta
+/Assets/_Slagwake/Prefabs/
+/Assets/_Slagwake/Prefabs.meta
+/Assets/_Slagwake/Data/
+/Assets/_Slagwake/Data.meta
+/Assets/_Slagwake/Audio/
+/Assets/_Slagwake/Audio.meta

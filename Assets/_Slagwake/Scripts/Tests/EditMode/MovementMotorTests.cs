@@ -7,9 +7,11 @@ namespace Slagwake.Tests
     {
         const float Dt = 1f / 120f;
         static readonly Vector3 Fwd = new Vector3(0, 0, 1);
+        static readonly Vector3 Right = new Vector3(1, 0, 0);
 
-        static MoveInput Input(Vector3 wish = default, bool jump = false, bool dash = false, bool slide = false) =>
-            new MoveInput { Wish = wish, Facing = Fwd, JumpPressed = jump, DashPressed = dash, SlideHeld = slide };
+        static MoveInput Input(Vector3 wish = default, bool jump = false, bool sprint = false, bool crouch = false,
+            bool aim = false) =>
+            new MoveInput { Wish = wish, Facing = Fwd, JumpPressed = jump, SprintHeld = sprint, CrouchHeld = crouch, Aiming = aim };
 
         static float Flat(MovementMotor m) => new Vector3(m.Velocity.x, 0, m.Velocity.z).magnitude;
 
@@ -17,14 +19,20 @@ namespace Slagwake.Tests
         sealed class Sim
         {
             public readonly MovementMotor M;
-            public float Y;
+            public float Y, MaxY;
+            public bool Room = true;
+            public MoveEvents All;
+            public int Steps;
             public Sim(MovementTuning t) => M = new MovementMotor(t);
             public bool Grounded => Y <= 0f;
 
             public MoveEvents Step(MoveInput i)
             {
-                var ev = M.Step(i, Grounded, Dt);
+                var ev = M.Step(i, Grounded, Room, Dt);
                 Y = Mathf.Max(0f, Y + M.Velocity.y * Dt);
+                MaxY = Mathf.Max(MaxY, Y);
+                All |= ev;
+                if ((ev & MoveEvents.Footstep) != 0) Steps++;
                 return ev;
             }
 
@@ -35,142 +43,136 @@ namespace Slagwake.Tests
         }
 
         [Test]
-        public void Ground_ReachesRunSpeedQuickly()
+        public void Walk_ReachesWalkSpeed()
         {
             var t = new MovementTuning();
             var sim = new Sim(t);
-            sim.Run(0.2f, Input(Fwd));
-            Assert.AreEqual(t.runSpeed, Flat(sim.M), 0.01f);
+            sim.Run(0.5f, Input(Fwd));
+            Assert.AreEqual(t.walkSpeed, Flat(sim.M), 0.01f);
         }
 
         [Test]
-        public void Ground_StopsWhenInputReleased()
+        public void Walk_StopsWhenInputReleased()
         {
             var sim = new Sim(new MovementTuning());
-            sim.Run(0.3f, Input(Fwd));
-            sim.Run(0.3f, Input());
+            sim.Run(0.5f, Input(Fwd));
+            sim.Run(0.5f, Input());
             Assert.AreEqual(0f, Flat(sim.M), 0.01f);
         }
 
         [Test]
-        public void Jump_ReachesConfiguredHeight()
+        public void Sprint_IsFasterForward_ButNotSideways()
+        {
+            var t = new MovementTuning();
+            var fwd = new Sim(t);
+            fwd.Run(0.6f, Input(Fwd, sprint: true));
+            Assert.AreEqual(t.sprintSpeed, Flat(fwd.M), 0.01f);
+            Assert.IsTrue(fwd.M.Sprinting);
+
+            var side = new Sim(t);
+            side.Run(0.6f, Input(Right, sprint: true));
+            Assert.AreEqual(t.walkSpeed, Flat(side.M), 0.01f);
+            Assert.IsFalse(side.M.Sprinting);
+        }
+
+        [Test]
+        public void Aiming_SlowsDown_AndCancelsSprint()
+        {
+            var t = new MovementTuning();
+            var sim = new Sim(t);
+            sim.Run(0.6f, Input(Fwd, sprint: true, aim: true));
+            Assert.IsFalse(sim.M.Sprinting);
+            Assert.AreEqual(t.walkSpeed * t.aimSpeedScale, Flat(sim.M), 0.01f);
+        }
+
+        [Test]
+        public void Crouch_IsSlow_AndStaysDownUnderCover()
+        {
+            var t = new MovementTuning();
+            var sim = new Sim(t);
+            sim.Run(0.6f, Input(Fwd, crouch: true));
+            Assert.IsTrue(sim.M.Crouching);
+            Assert.AreEqual(t.crouchSpeed, Flat(sim.M), 0.01f);
+
+            sim.Room = false;
+            sim.Run(0.2f, Input(Fwd));
+            Assert.IsTrue(sim.M.Crouching, "no room overhead: stay crouched");
+            sim.Room = true;
+            sim.Step(Input(Fwd));
+            Assert.IsFalse(sim.M.Crouching);
+        }
+
+        [Test]
+        public void Crouch_CannotSprint()
+        {
+            var sim = new Sim(new MovementTuning());
+            sim.Run(0.6f, Input(Fwd, sprint: true, crouch: true));
+            Assert.IsFalse(sim.M.Sprinting);
+        }
+
+        [Test]
+        public void Jump_ReachesConfiguredHeight_AndLands()
         {
             var t = new MovementTuning();
             var sim = new Sim(t);
             sim.Step(Input());
-            Assert.IsTrue((sim.Step(Input(jump: true)) & MoveEvents.Jumped) != 0);
-            var apex = 0f;
-            for (var i = 0; i < 240; i++)
-            {
-                sim.Step(Input());
-                apex = Mathf.Max(apex, sim.Y);
-            }
-            Assert.AreEqual(t.jumpHeight, apex, t.jumpHeight * 0.05f);
-            Assert.IsTrue(sim.Grounded, "lands again");
+            sim.Step(Input(jump: true));
+            Assert.IsTrue((sim.All & MoveEvents.Jumped) != 0);
+            sim.Run(1.5f, Input());
+            Assert.AreEqual(t.jumpHeight, sim.MaxY, 0.05f);
+            Assert.IsTrue((sim.All & MoveEvents.Landed) != 0);
+            Assert.IsTrue(sim.Grounded);
         }
 
         [Test]
-        public void CoyoteTime_AllowsGroundJumpJustAfterLeavingALedge()
+        public void Jump_WhileCrouched_DoesNothing()
         {
-            var t = new MovementTuning();
-            var m = new MovementMotor(t);
-            m.Step(Input(), true, Dt);
-            m.Step(Input(), false, t.coyoteTime * 0.5f);
-            Assert.IsTrue((m.Step(Input(jump: true), false, Dt) & MoveEvents.Jumped) != 0);
-            Assert.AreEqual(t.airJumps, m.AirJumpsLeft, "coyote jump does not spend the air jump");
+            var sim = new Sim(new MovementTuning());
+            sim.Run(0.1f, Input(crouch: true));
+            sim.Run(0.3f, Input(jump: true, crouch: true));
+            Assert.IsTrue(sim.M.Crouching);
+            Assert.AreEqual(0f, sim.MaxY, 1e-4f);
         }
 
         [Test]
-        public void AfterCoyoteTime_JumpBecomesAirJump()
-        {
-            var t = new MovementTuning();
-            var m = new MovementMotor(t);
-            m.Step(Input(), true, Dt);
-            m.Step(Input(), false, t.coyoteTime + 0.05f);
-            Assert.IsTrue((m.Step(Input(jump: true), false, Dt) & MoveEvents.AirJumped) != 0);
-        }
-
-        [Test]
-        public void AirJumps_AreLimited()
-        {
-            var t = new MovementTuning { airJumps = 1 };
-            var m = new MovementMotor(t);
-            m.Step(Input(), false, 0.5f);
-            Assert.IsTrue((m.Step(Input(jump: true), false, Dt) & MoveEvents.AirJumped) != 0);
-            m.Step(Input(), false, 0.3f);
-            Assert.AreEqual(MoveEvents.None, m.Step(Input(jump: true), false, Dt) & (MoveEvents.AirJumped | MoveEvents.Jumped));
-        }
-
-        [Test]
-        public void JumpBuffer_JumpsOnLanding()
-        {
-            var t = new MovementTuning { airJumps = 0 };
-            var m = new MovementMotor(t);
-            m.Velocity = new Vector3(0, -5, 0);
-            m.Step(Input(jump: true), false, t.jumpBuffer * 0.5f); // pressed just before landing
-            Assert.IsTrue((m.Step(Input(), true, Dt) & MoveEvents.Jumped) != 0);
-        }
-
-        [Test]
-        public void Dash_BurstsThenExitsAtExitSpeed_AndRespectsCooldown()
-        {
-            var t = new MovementTuning();
-            var m = new MovementMotor(t);
-            Assert.IsTrue((m.Step(Input(dash: true), true, Dt) & MoveEvents.Dashed) != 0);
-            Assert.AreEqual(t.dashSpeed, Flat(m), 0.01f);
-            Assert.AreEqual(Fwd, m.Velocity.normalized, "no input: dash goes where you look");
-            for (var s = 0f; s < t.dashDuration; s += Dt) m.Step(Input(), true, Dt);
-            Assert.IsFalse(m.Dashing);
-            Assert.AreEqual(MoveEvents.None, m.Step(Input(dash: true), true, Dt) & MoveEvents.Dashed, "on cooldown");
-        }
-
-        [Test]
-        public void Slide_NeedsSpeed_AndBoostIsCapped()
-        {
-            var t = new MovementTuning();
-            var m = new MovementMotor(t);
-            Assert.AreEqual(MoveEvents.None, m.Step(Input(slide: true), true, Dt) & MoveEvents.SlideStarted, "standing still");
-
-            m.Velocity = Fwd * t.runSpeed;
-            Assert.IsTrue((m.Step(Input(Fwd, slide: true), true, Dt) & MoveEvents.SlideStarted) != 0);
-            Assert.Greater(Flat(m), t.runSpeed);
-
-            m.Step(Input(Fwd), true, Dt); // release
-            m.Velocity = Fwd * t.slideMaxSpeed;
-            m.Step(Input(Fwd, slide: true), true, Dt);
-            Assert.LessOrEqual(Flat(m), t.slideMaxSpeed + 0.01f, "re-sliding at max speed adds nothing");
-        }
-
-        [Test]
-        public void SlideJump_KeepsMomentumInTheAir()
+        public void Jump_BufferedBeforeLanding_FiresOnLanding()
         {
             var t = new MovementTuning();
             var sim = new Sim(t);
-            sim.M.Velocity = Fwd * t.runSpeed;
-            sim.Step(Input(Fwd, slide: true));
-            var before = Flat(sim.M);
-            sim.Step(Input(Fwd, jump: true, slide: true));
-            sim.Run(0.3f, Input(Fwd));
-            Assert.AreEqual(before, Flat(sim.M), 0.05f);
+            sim.Step(Input());
+            sim.Step(Input(jump: true));
+            // fall until just above the ground, then press jump early
+            while (!(sim.M.Velocity.y < 0f && sim.Y < 0.05f)) sim.Step(Input());
+            sim.Step(Input(jump: true));
+            var jumps = 0;
+            for (var i = 0; i < 20; i++)
+                if ((sim.Step(Input()) & MoveEvents.Jumped) != 0) jumps++;
+            Assert.AreEqual(1, jumps);
         }
 
         [Test]
-        public void AirControl_NeverAddsSpeedAboveTheCap()
+        public void Air_SteeringNeverAddsSpeed()
         {
             var t = new MovementTuning();
-            var m = new MovementMotor(t);
-            m.Velocity = Fwd * 15f;
-            for (var i = 0; i < 60; i++) m.Step(Input(Fwd), false, Dt);
-            Assert.LessOrEqual(Flat(m), 15f + 0.001f);
+            var sim = new Sim(t);
+            sim.Run(0.5f, Input(Fwd, sprint: true));
+            sim.Step(Input(Fwd, jump: true, sprint: true));
+            var takeoff = Flat(sim.M);
+            for (var i = 0; i < 30; i++)
+            {
+                sim.Step(Input((Fwd + Right).normalized));
+                Assert.LessOrEqual(Flat(sim.M), takeoff + 1e-3f);
+            }
         }
 
         [Test]
-        public void FallSpeed_IsClamped()
+        public void Footsteps_OnePerStride()
         {
             var t = new MovementTuning();
-            var m = new MovementMotor(t);
-            for (var i = 0; i < 1000; i++) m.Step(Input(), false, Dt);
-            Assert.AreEqual(-t.maxFallSpeed, m.Velocity.y, 0.01f);
+            var sim = new Sim(t);
+            sim.Run(5f, Input(Fwd));
+            var distance = t.walkSpeed * 5f; // a little less: acceleration at the start
+            Assert.AreEqual(distance / t.walkStride, sim.Steps, 1.5f);
         }
     }
 }

@@ -7,6 +7,8 @@ namespace Slagwake
     public class PooledFx : MonoBehaviour
     {
         [SerializeField] float lifetime = 1f;
+        [Tooltip("Placed in a level and switched on by a mission event, rather than pooled.")]
+        [SerializeField] bool playOnEnable;
 
         internal IObjectPool<PooledFx> Owner;
         ParticleSystem[] particles;
@@ -18,6 +20,11 @@ namespace Slagwake
         {
             particles = GetComponentsInChildren<ParticleSystem>(true);
             sound = GetComponent<AudioSource>();
+        }
+
+        void OnEnable()
+        {
+            if (playOnEnable) Play();
         }
 
         public virtual void Play()

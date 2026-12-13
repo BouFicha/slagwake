@@ -10,6 +10,8 @@ namespace Slagwake
         public Vector3 Normal;
         public Vector3 Direction;
         public GameObject Source;
+        /// <summary>Landed on a head HitZone.</summary>
+        public bool Head;
     }
 
     public readonly struct HitResult

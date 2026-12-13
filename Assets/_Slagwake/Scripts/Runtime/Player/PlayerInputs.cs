@@ -10,19 +10,22 @@ namespace Slagwake
         Vector2 LookDegrees(float mouseSensitivity, float gamepadSpeed, float unscaledDt);
         bool FirePressed { get; }
         bool FireHeld { get; }
-        bool AltFireHeld { get; }
+        bool AimHeld { get; }
         bool JumpPressed { get; }
-        bool DashPressed { get; }
-        bool SlideHeld { get; }
+        bool SprintHeld { get; }
+        bool CrouchHeld { get; }
         bool ReloadPressed { get; }
-        bool InteractPressed { get; }
+        bool InteractHeld { get; }
+        bool Weapon1Pressed { get; }
+        bool Weapon2Pressed { get; }
+        bool SwitchWeaponPressed { get; }
         bool PausePressed { get; }
     }
 
     /// <summary>The Player action map from InputSystem_Actions, read by name.</summary>
     public sealed class PlayerInputs : IPlayerInput
     {
-        readonly InputAction move, look, fire, altFire, jump, dash, slide, reload, interact, pause;
+        readonly InputAction move, look, fire, aim, jump, sprint, crouch, reload, interact, weapon1, weapon2, switchWeapon, pause;
 
         public PlayerInputs(InputActionAsset asset)
         {
@@ -30,12 +33,15 @@ namespace Slagwake
             move = map.FindAction("Move", true);
             look = map.FindAction("Look", true);
             fire = map.FindAction("Fire", true);
-            altFire = map.FindAction("AltFire", true);
+            aim = map.FindAction("Aim", true);
             jump = map.FindAction("Jump", true);
-            dash = map.FindAction("Dash", true);
-            slide = map.FindAction("Slide", true);
+            sprint = map.FindAction("Sprint", true);
+            crouch = map.FindAction("Crouch", true);
             reload = map.FindAction("Reload", true);
             interact = map.FindAction("Interact", true);
+            weapon1 = map.FindAction("Weapon1", true);
+            weapon2 = map.FindAction("Weapon2", true);
+            switchWeapon = map.FindAction("SwitchWeapon", true);
             pause = map.FindAction("Pause", true);
             map.Enable();
         }
@@ -51,12 +57,15 @@ namespace Slagwake
 
         public bool FirePressed => fire.WasPressedThisFrame();
         public bool FireHeld => fire.IsPressed();
-        public bool AltFireHeld => altFire.IsPressed();
+        public bool AimHeld => aim.IsPressed();
         public bool JumpPressed => jump.WasPressedThisFrame();
-        public bool DashPressed => dash.WasPressedThisFrame();
-        public bool SlideHeld => slide.IsPressed();
+        public bool SprintHeld => sprint.IsPressed();
+        public bool CrouchHeld => crouch.IsPressed();
         public bool ReloadPressed => reload.WasPressedThisFrame();
-        public bool InteractPressed => interact.WasPressedThisFrame();
+        public bool InteractHeld => interact.IsPressed();
+        public bool Weapon1Pressed => weapon1.WasPressedThisFrame();
+        public bool Weapon2Pressed => weapon2.WasPressedThisFrame();
+        public bool SwitchWeaponPressed => switchWeapon.WasPressedThisFrame();
         public bool PausePressed => pause.WasPressedThisFrame();
     }
 }

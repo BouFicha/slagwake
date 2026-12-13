@@ -4,7 +4,7 @@ namespace Slagwake.Tests
 {
     public class WeaponStateTests
     {
-        static WeaponTuning Semi() => new WeaponTuning { automatic = false, fireInterval = 0.1f, inputBuffer = 0.12f, magazine = 3, reloadTime = 1f };
+        static WeaponTuning Semi() => new WeaponTuning { automatic = false, fireInterval = 0.1f, inputBuffer = 0.12f, magazine = 3, reserve = 30, reloadTime = 1f };
 
         [Test]
         public void Fire_UsesAmmo_AndRespectsFireInterval()
@@ -83,6 +83,58 @@ namespace Slagwake.Tests
         {
             var w = new WeaponState(Semi());
             Assert.IsFalse(w.StartReload());
+        }
+
+        [Test]
+        public void Reload_TakesRoundsFromReserve()
+        {
+            var t = Semi();
+            t.reserve = 4;
+            var w = new WeaponState(t);
+            w.Trigger(true, true);
+            w.Tick(0.11f);
+            w.Trigger(true, true);
+            Assert.IsTrue(w.StartReload());
+            w.Tick(1.01f);
+            Assert.AreEqual(3, w.Ammo);
+            Assert.AreEqual(2, w.Reserve);
+        }
+
+        [Test]
+        public void Reload_PartialWhenReserveRunsLow_AndRefusedWhenEmpty()
+        {
+            var t = Semi();
+            t.reserve = 1;
+            t.autoReloadWhenEmpty = false;
+            var w = new WeaponState(t);
+            for (var i = 0; i < 3; i++) { w.Trigger(true, true); w.Tick(0.11f); }
+            Assert.IsTrue(w.StartReload());
+            w.Tick(1.01f);
+            Assert.AreEqual(1, w.Ammo);
+            Assert.AreEqual(0, w.Reserve);
+            w.Trigger(true, true);
+            w.Tick(0.11f);
+            Assert.IsFalse(w.StartReload(), "nothing left to load");
+        }
+
+        [Test]
+        public void CancelReload_DoesNotRefill()
+        {
+            var w = new WeaponState(Semi());
+            w.Trigger(true, true);
+            w.StartReload();
+            w.CancelReload();
+            w.Tick(2f);
+            Assert.AreEqual(2, w.Ammo);
+            Assert.IsFalse(w.Reloading);
+        }
+
+        [Test]
+        public void AddReserve_StopsAtTheCap()
+        {
+            var w = new WeaponState(Semi());
+            Assert.AreEqual(5, w.AddReserve(20, 35));
+            Assert.AreEqual(35, w.Reserve);
         }
     }
 }

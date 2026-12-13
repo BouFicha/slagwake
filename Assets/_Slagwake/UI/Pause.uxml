@@ -1,0 +1,19 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Menu.uss" />
+    <ui:VisualElement name="pause-root" class="menu hidden">
+        <ui:VisualElement name="pause" class="pause">
+            <ui:Label class="panel-title" text="PAUSED" />
+            <ui:Label name="pause-mission" class="pause-sub" />
+            <ui:VisualElement name="pause-main">
+                <ui:Button name="btn-resume" class="menu-item" text="RESUME" />
+                <ui:Button name="btn-restart" class="menu-item" text="RESTART MISSION" />
+                <ui:Button name="btn-pause-settings" class="menu-item" text="SETTINGS" />
+                <ui:Button name="btn-quit-menu" class="menu-item" text="MAIN MENU" />
+            </ui:VisualElement>
+            <ui:VisualElement name="pause-settings" class="hidden">
+                <ui:VisualElement name="settings-list" class="settings-list" />
+                <ui:Button name="btn-pause-back" class="menu-item small" text="BACK" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
