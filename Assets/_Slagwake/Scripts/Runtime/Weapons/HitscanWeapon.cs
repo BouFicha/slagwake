@@ -19,7 +19,7 @@ namespace Slagwake
         [SerializeField] ParticleSystem muzzleFlash;
         [SerializeField] Light muzzleLight;
         [SerializeField] AudioSource audioSource;
-        [SerializeField] LayerMask hitMask = ~0;
+        [SerializeField] LayerMask hitMask = Layers.PlayerShots;
 
         public WeaponData Data => data;
         public WeaponState State { get; private set; }
