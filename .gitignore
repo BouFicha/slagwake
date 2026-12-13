@@ -40,3 +40,9 @@ Thumbs.db
 
 # Python
 __pycache__/
+
+# Fetched and baked art (tools/fetch_assets.py, tools/bake_assets.py): only the .meta files are committed
+/FetchCache/
+/Assets/_Slagwake/ThirdParty/**/*.*
+!/Assets/_Slagwake/ThirdParty/**/*.meta
+
