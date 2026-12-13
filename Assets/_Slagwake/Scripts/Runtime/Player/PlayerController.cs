@@ -19,7 +19,9 @@ namespace Slagwake
 
         public static PlayerController Current { get; private set; }
         public MovementMotor Motor { get; private set; }
-        public PlayerInputs Inputs { get; private set; }
+        public IPlayerInput Inputs { get; private set; }
+        /// <summary>Swap the input source, e.g. to the autopilot.</summary>
+        public void UseInput(IPlayerInput input) => Inputs = input;
         public Camera Camera => playerCamera;
         public MovementTuning Tuning => settings.tuning;
         /// <summary>Raised after each move step that had an event (jump, dash, landing...), for audio and viewmodel.</summary>

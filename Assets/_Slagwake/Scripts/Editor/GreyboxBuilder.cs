@@ -18,6 +18,9 @@ namespace Slagwake.Editor
     {
         const string ScenePath = Root + "/Scenes/Arena_Greybox.unity";
         const string TemplateScene = "Assets/Scenes/SampleScene.unity";
+        static readonly Color FogColor = new Color(0.13f, 0.075f, 0.05f);
+        // Redder than the UI molten: tone mapping pushes bright orange toward yellow.
+        static readonly Color MoltenHot = new Color(1f, 0.3f, 0.05f);
 
         struct Mats
         {
@@ -34,6 +37,9 @@ namespace Slagwake.Editor
         public static void Build()
         {
             EnsureLayers();
+            // Open the scene before creating assets: opening a scene unloads unreferenced assets, which would
+            // turn the references held below into nulls in the saved scene.
+            var scene = EditorSceneManager.OpenScene(TemplateScene, OpenSceneMode.Single);
             foreach (var f in new[] { "Materials", "Prefabs", "Prefabs/Fx", "Data", "Scenes", "UI" }) Folder($"{Root}/{f}");
 
             var m = BuildMaterials();
@@ -63,7 +69,7 @@ namespace Slagwake.Editor
             var player = BuildPlayer(m, movement, rivet);
             var (panel, hudTree) = BuildHudAssets();
 
-            BuildScene(m, fx, waves, player, panel, hudTree);
+            BuildScene(scene, m, fx, waves, player, panel, hudTree);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("Slagwake: M1 greybox built at " + ScenePath);
@@ -114,18 +120,18 @@ namespace Slagwake.Editor
 
         static Mats BuildMaterials() => new Mats
         {
-            Gunmetal = Metal("SW_Gunmetal", Gunmetal, 0.85f, 0.55f),
+            Gunmetal = Metal("SW_Gunmetal", Gunmetal * 1.6f, 0.6f, 0.55f),
             Steel = Metal("SW_Steel", Steel, 1f, 0.7f),
-            Soot = Metal("SW_Soot", Soot, 0.3f, 0.25f),
-            Floor = Metal("SW_Floor", Soot * 0.9f, 0.7f, 0.4f),
-            Wall = Metal("SW_Wall", Gunmetal * 1.1f, 0.5f, 0.3f),
-            Molten = Glow("SW_Molten", Molten, 6f),
-            Cyan = Glow("SW_CyanGlow", Cyan, 8f),
-            CyanDim = Glow("SW_CyanDim", Cyan, 2f),
-            Orange = Glow("SW_OrangeGlow", Molten, 10f),
-            CyanFlat = Flat("SW_CyanFlat", Cyan, 6f),
-            OrangeFlat = Flat("SW_OrangeFlat", Molten, 6f),
-            WhiteFlat = Flat("SW_WhiteFlat", Color.white, 4f),
+            Soot = Metal("SW_Soot", Soot * 1.4f, 0.1f, 0.3f),
+            Floor = Metal("SW_Floor", Soot * 1.5f, 0.35f, 0.45f),
+            Wall = Metal("SW_Wall", Gunmetal * 1.8f, 0.15f, 0.25f),
+            Molten = Glow("SW_Molten", MoltenHot, 2.2f),
+            Cyan = Glow("SW_CyanGlow", Cyan, 2.6f),
+            CyanDim = Glow("SW_CyanDim", Cyan, 1f),
+            Orange = Glow("SW_OrangeGlow", Molten, 3.5f),
+            CyanFlat = Flat("SW_CyanFlat", Cyan, 3f),
+            OrangeFlat = Flat("SW_OrangeFlat", Molten, 3f),
+            WhiteFlat = Flat("SW_WhiteFlat", Color.white, 2.5f),
         };
 
         static Fx BuildFx(Mats m)
@@ -246,18 +252,22 @@ namespace Slagwake.Editor
             cam.nearClipPlane = 0.03f;
             cam.farClipPlane = 300f;
             cam.fieldOfView = 70f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = FogColor;
             camGo.AddComponent<AudioListener>();
             var rig = camGo.AddComponent<CameraRig>();
 
             // shortcut: the viewmodel renders in the world camera, so it can clip into walls; move it to an
             // overlay camera (URP camera stack) once the editor is available to set that up and check it.
-            var view = Child("Viewmodel", camGo.transform, new Vector3(0.19f, -0.2f, 0.48f));
+            var view = Child("Viewmodel", camGo.transform, new Vector3(0.2f, -0.21f, 0.56f));
             view.transform.localEulerAngles = new Vector3(0f, -4f, 0f);
+            view.transform.localScale = Vector3.one * 0.85f;
             var muzzle = BuildRivetDriver(m, view.transform);
             var motion = view.AddComponent<ViewmodelMotion>();
             var flash = Sparks(muzzle, "MuzzleFlash", m.CyanFlat, 8, new Vector2(3f, 6f), new Vector2(0.03f, 0.07f),
                 new Vector2(0.02f, 0.04f), 0f, 18f);
             var muzzleLight = PointLight("MuzzleLight", muzzle, new Vector3(0f, 0f, 0.05f), Cyan, 4f, 7f);
+            PointLight("ViewmodelLight", camGo.transform, new Vector3(-0.3f, 0.35f, 0.1f), new Color(0.75f, 0.82f, 1f), 1.2f, 1.6f);
             var audio = view.AddComponent<AudioSource>();
             audio.playOnAwake = false;
             audio.spatialBlend = 0f;
@@ -333,10 +343,10 @@ namespace Slagwake.Editor
 
         // ---------------------------------------------------------------- scene
 
-        static void BuildScene(Mats m, Fx fx, WaveSet waves, GameObject playerPrefab, PanelSettings panel, VisualTreeAsset hudTree)
+        /// <param name="scene">The URP template scene, already open: it carries the global post-processing volume and the sun.</param>
+        static void BuildScene(UnityEngine.SceneManagement.Scene scene, Mats m, Fx fx, WaveSet waves, GameObject playerPrefab,
+            PanelSettings panel, VisualTreeAsset hudTree)
         {
-            // Start from the URP template scene: it carries the global post-processing volume and the sun.
-            var scene = EditorSceneManager.OpenScene(TemplateScene, OpenSceneMode.Single);
             var oldCam = GameObject.Find("Main Camera");
             if (oldCam) Object.DestroyImmediate(oldCam);
             var sun = Object.FindFirstObjectByType<Light>();
@@ -346,11 +356,16 @@ namespace Slagwake.Editor
                 sun.intensity = 0.35f;
                 sun.transform.rotation = Quaternion.Euler(62f, -30f, 0f);
             }
+            // Enclosed foundry: no sky. Without this, metal reflects Unity's default blue sky and the hall goes grey.
+            RenderSettings.skybox = null;
+            RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = null;
+            RenderSettings.reflectionIntensity = 1f;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.07f, 0.075f, 0.09f);
+            RenderSettings.ambientLight = new Color(0.16f, 0.12f, 0.11f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.13f, 0.075f, 0.05f);
+            RenderSettings.fogColor = FogColor;
             RenderSettings.fogDensity = 0.018f;
 
             var arena = new GameObject("Arena").transform;
@@ -408,7 +423,7 @@ namespace Slagwake.Editor
                     Box("BridgeRail", a, new Vector3(x + side, 0.9f, (trenchZ0 + trenchZ1) / 2f), new Vector3(0.08f, 0.08f, trenchZ1 - trenchZ0 + 0.4f), m.Steel);
             }
             for (var x = -18f; x <= 18f; x += 12f)
-                PointLight("TrenchGlow", a, new Vector3(x, 0.4f, (trenchZ0 + trenchZ1) / 2f), Molten, 6f, 11f);
+                PointLight("TrenchGlow", a, new Vector3(x, 0.6f, (trenchZ0 + trenchZ1) / 2f), Molten, 18f, 14f);
 
             // shell
             foreach (var sx in new[] { -1f, 1f })
@@ -432,12 +447,12 @@ namespace Slagwake.Editor
             for (var i = 0; i < 4; i++)
                 Box("FurnaceBar", a, new Vector3(0f, 6.5f, half - 0.45f), new Vector3(8.2f, 0.35f, 0.3f), m.Gunmetal, false)
                     .transform.localRotation = Quaternion.Euler(0f, 0f, i * 45f);
-            PointLight("FurnaceLight", a, new Vector3(0f, 6.5f, half - 3f), Molten, 25f, 30f);
+            PointLight("FurnaceLight", a, new Vector3(0f, 6.5f, half - 3f), Molten, 60f, 40f);
 
             // crucible pouring into the trench
             Prim(PrimitiveType.Cylinder, "Crucible", a, new Vector3(13f, 9f, 4f), new Vector3(3.6f, 1.2f, 3.6f), m.Gunmetal, new Vector3(0f, 0f, 18f));
             Prim(PrimitiveType.Cylinder, "Pour", a, new Vector3(11.4f, 4.2f, 4f), new Vector3(0.55f, 4.6f, 0.55f), m.Molten);
-            PointLight("PourLight", a, new Vector3(11.4f, 2f, 3f), Ember, 10f, 14f);
+            PointLight("PourLight", a, new Vector3(11.4f, 2f, 3f), Ember, 25f, 18f);
 
             // left gantry with a ramp up from the spawn side
             const float gx = -half + 3.5f;
@@ -472,7 +487,16 @@ namespace Slagwake.Editor
             }
 
             // cool fill so the spawn side isn't black
-            PointLight("FillCool", a, new Vector3(0f, 8f, -14f), new Color(0.5f, 0.65f, 1f), 4f, 28f);
+            PointLight("FillCool", a, new Vector3(0f, 8f, -14f), new Color(0.5f, 0.65f, 1f), 14f, 32f);
+            foreach (var p in new[] { new Vector3(-12f, 9f, -6f), new Vector3(12f, 9f, -6f), new Vector3(-12f, 9f, 14f), new Vector3(12f, 9f, 14f) })
+                PointLight("HangingLamp", a, p, new Color(1f, 0.78f, 0.55f), 12f, 22f);
+
+            // Realtime probe so metal reflects the hall's own glow instead of nothing.
+            var probe = Child("ReflectionProbe", a, new Vector3(0f, 4f, 0f)).AddComponent<ReflectionProbe>();
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.OnAwake;
+            probe.size = new Vector3(2 * half, height, 2 * half);
+            probe.resolution = 128;
         }
     }
 }

@@ -14,6 +14,7 @@ namespace Slagwake
 
         PlayerController player;
         HitscanWeapon weapon;
+        WaveSpawner spawner;
         float startTime, endTime, restartAt = -1f;
         int kills;
         bool over;
@@ -23,7 +24,7 @@ namespace Slagwake
             player = PlayerController.Current;
             weapon = player.GetComponentInChildren<HitscanWeapon>();
             player.GetComponent<Health>().Died += OnPlayerDied;
-            var spawner = FindFirstObjectByType<WaveSpawner>();
+            spawner = FindFirstObjectByType<WaveSpawner>();
             if (spawner) spawner.Cleared += OnCleared;
             Enemy.AnyDied += OnEnemyDied;
             startTime = Time.time;
@@ -51,6 +52,7 @@ namespace Slagwake
         {
             if (over) return;
             over = true;
+            if (spawner) spawner.enabled = false; // the run is over: no new waves (or wave banners) after this
             endTime = Time.time;
             restartAt = Time.unscaledTime + restartDelay;
         }

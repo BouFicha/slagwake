@@ -51,10 +51,4 @@ namespace Slagwake
         public float JumpVelocity => Mathf.Sqrt(2f * -gravity * jumpHeight);
         public float AirJumpVelocity => Mathf.Sqrt(2f * -gravity * airJumpHeight);
     }
-
-    [CreateAssetMenu(menuName = "Slagwake/Movement Settings", fileName = "MovementSettings")]
-    public sealed class MovementSettings : ScriptableObject
-    {
-        public MovementTuning tuning = new MovementTuning();
-    }
 }

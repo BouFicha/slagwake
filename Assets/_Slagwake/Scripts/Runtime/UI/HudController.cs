@@ -24,6 +24,7 @@ namespace Slagwake
         WaveSpawner spawner;
         Texture2D vignetteTexture;
         float hitLeft, damageLeft, bannerLeft;
+        bool bannerSticky;
         int waveTotal;
 
         void OnEnable()
@@ -176,6 +177,8 @@ namespace Slagwake
 
         public void ShowBanner(string title, string sub, float seconds, bool danger)
         {
+            if (bannerSticky && seconds > 0f) return; // end-of-run screen wins over wave announcements
+            bannerSticky = seconds <= 0f;
             bannerTitle.text = title;
             bannerSub.text = sub;
             bannerTitle.EnableInClassList("danger", danger);

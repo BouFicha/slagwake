@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab802fbbae42ba246a202fea9017d462, type: 3}
+  m_Name: Movement
+  m_EditorClassIdentifier: Slagwake.Runtime::Slagwake.MovementSettings
+  tuning:
+    runSpeed: 9.5
+    groundAccel: 90
+    groundDecel: 70
+    overspeedDecel: 18
+    airAccel: 30
+    gravity: -32
+    maxFallSpeed: 45
+    jumpHeight: 1.6
+    airJumpHeight: 1.25
+    airJumps: 1
+    coyoteTime: 0.12
+    jumpBuffer: 0.12
+    dashSpeed: 27
+    dashDuration: 0.14
+    dashCooldown: 0.75
+    dashExitSpeed: 14
+    slideMinSpeed: 6
+    slideBoost: 4.5
+    slideMaxSpeed: 17
+    slideFriction: 5
+    slideSteer: 2.5
+    standHeight: 1.8
+    slideHeight: 0.9
+    eyeHeight: 1.62
+    slideEyeHeight: 0.75
+    baseFov: 100
+    maxFovKick: 12
+    mouseSensitivity: 0.08
+    gamepadLookSpeed: 220

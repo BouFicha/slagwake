@@ -4,7 +4,7 @@
         <ui:VisualElement name="vignette" class="vignette" picking-mode="Ignore" />
 
         <ui:VisualElement name="wave" class="wave" picking-mode="Ignore">
-            <ui:Label name="wave-title" class="wave-title" text="WAVE 1 / 1" />
+            <ui:Label name="wave-title" class="wave-title" text="" />
             <ui:VisualElement name="foes" class="foes" />
         </ui:VisualElement>
 

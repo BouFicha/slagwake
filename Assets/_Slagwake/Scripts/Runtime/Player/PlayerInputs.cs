@@ -3,8 +3,24 @@ using UnityEngine.InputSystem;
 
 namespace Slagwake
 {
+    /// <summary>What the player asks for this frame. Real devices or the autopilot provide it.</summary>
+    public interface IPlayerInput
+    {
+        Vector2 Move { get; }
+        Vector2 LookDegrees(float mouseSensitivity, float gamepadSpeed, float unscaledDt);
+        bool FirePressed { get; }
+        bool FireHeld { get; }
+        bool AltFireHeld { get; }
+        bool JumpPressed { get; }
+        bool DashPressed { get; }
+        bool SlideHeld { get; }
+        bool ReloadPressed { get; }
+        bool InteractPressed { get; }
+        bool PausePressed { get; }
+    }
+
     /// <summary>The Player action map from InputSystem_Actions, read by name.</summary>
-    public sealed class PlayerInputs
+    public sealed class PlayerInputs : IPlayerInput
     {
         readonly InputAction move, look, fire, altFire, jump, dash, slide, reload, interact, pause;
 
