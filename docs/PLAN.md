@@ -12,7 +12,7 @@ A run takes about 25 minutes. One session of play is one run.
 
 Every feature has to serve at least one of these. If it serves none, cut it.
 
-1. **Movement is your defense.** Sprint, slide, dash and double jump. Standing still gets you killed. Enemies are built to punish campers, not players who move.
+1. **Movement is your defense.** Always-fast running, slide, dash and double jump. Standing still gets you killed. Enemies are built to punish campers, not players who move.
 2. **Every shot lands hard.** Recoil, hit-stop, impact sparks, enemy flinch, weighty audio. A missed shot should still feel good to fire.
 3. **Heat you can read.** The art uses dark brutalist metal with one hot accent. **Molten orange means danger** (enemy shots, hazards). **Cyan means you** (your shots, pickups, UI). You can read a fight in a screenshot.
 
@@ -71,7 +71,7 @@ Rules:
 
 ### M1: One good fight (vertical slice)
 Acceptance: a build where you can play one fight that already feels good.
-- FPS controller: walk, sprint, jump, double jump, slide, dash, coyote time, FOV kick
+- FPS controller: always-fast run (no sprint key), jump, double jump, slide, dash (Shift), coyote time, FOV kick
 - One weapon, the **Rivet Driver**, with full feel: recoil, hit-stop, muzzle flash, tracers, impact decals, camera shake, audio
 - One enemy, the **Scrap Drone**: hovers, strafes and fires slow molten bolts
 - One greybox arena with spawn waves
