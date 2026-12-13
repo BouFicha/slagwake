@@ -22,7 +22,12 @@ namespace Slagwake.Tests
             Assert.AreEqual(scene, SceneManager.GetActiveScene().name);
             for (var t = Time.realtimeSinceStartup; Time.realtimeSinceStartup - t < 4f;) yield return null;
             if (scene == GameFlow.Menu) yield break;
-            Assert.IsNotNull(Object.FindAnyObjectByType<PlayerController>(), "player");
+            var player = Object.FindAnyObjectByType<PlayerController>();
+            Assert.IsNotNull(player, "player");
+            var p = player.transform.position;
+            var terrain = Terrain.activeTerrain;
+            var ground = terrain.SampleHeight(p) + terrain.transform.position.y;
+            Assert.Greater(p.y, ground - 0.5f, $"player fell through the ground: at {p}, ground {ground:0.0}");
             Assert.IsNotNull(MissionDirector.Current, "mission director");
             Assert.IsFalse(MissionDirector.Current.Over, "mission ended on its own");
         }
