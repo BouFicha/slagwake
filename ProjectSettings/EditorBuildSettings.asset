@@ -6,7 +6,16 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/_Slagwake/Scenes/Arena_Greybox.unity
-    guid: 132c66d33f2b91f4aa296752b0016e4d
+    path: Assets/_Slagwake/Scenes/MainMenu.unity
+    guid: 9ffabeec8f82cd745921e53429959e49
+  - enabled: 1
+    path: Assets/_Slagwake/Scenes/M1_Steelworks.unity
+    guid: 8f977cd814829a847b585da3c639f5e7
+  - enabled: 1
+    path: Assets/_Slagwake/Scenes/M2_RailDepot.unity
+    guid: 3fb71f6304af62a47967049672a8cf27
+  - enabled: 1
+    path: Assets/_Slagwake/Scenes/M3_HollowRidge.unity
+    guid: c37cf46016916ec4887e6b1261f94c03
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

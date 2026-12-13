@@ -10,6 +10,7 @@ namespace Slagwake
     ///   -sw-autopilot              the Autopilot plays
     ///   -sw-capture &lt;dir&gt;          write every frame as JPG at a fixed frame rate (smooth video at any speed)
     ///   -sw-fps &lt;n&gt; -sw-seconds &lt;n&gt;  capture rate and length, then quit
+    ///   -sw-mission &lt;n&gt;          start in mission n (1 to 3; 4 rolls the ending) instead of the menu
     /// </summary>
     public sealed class DevBoot : MonoBehaviour
     {
@@ -22,6 +23,7 @@ namespace Slagwake
             var args = Environment.GetCommandLineArgs();
             var autopilot = Array.IndexOf(args, "-sw-autopilot") >= 0;
             var capture = Arg(args, "-sw-capture");
+            if (int.TryParse(Arg(args, "-sw-mission"), out var mission)) GameFlow.LoadMission(mission - 1);
             if (!autopilot && capture == null) return;
 
             var go = new GameObject("DevBoot");

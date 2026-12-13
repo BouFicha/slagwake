@@ -7,48 +7,40 @@ namespace Slagwake
     [Serializable]
     public sealed class MovementTuning
     {
-        [Header("Run (always fast: there is no sprint key)")]
-        public float runSpeed = 9.5f;
-        public float groundAccel = 90f;
-        public float groundDecel = 70f;
-        [Tooltip("How fast speed above runSpeed bleeds off on the ground, so dash and slide-jump momentum carries.")]
-        public float overspeedDecel = 18f;
+        [Header("Ground")]
+        public float walkSpeed = 4.2f;
+        public float sprintSpeed = 6.8f;
+        public float crouchSpeed = 2.2f;
+        [Tooltip("Speed multiplier while aiming down sights.")]
+        public float aimSpeedScale = 0.6f;
+        public float groundAccel = 38f;
+        public float groundDecel = 30f;
 
         [Header("Air")]
-        public float airAccel = 30f;
-        public float gravity = -32f;
-        public float maxFallSpeed = 45f;
-        public float jumpHeight = 1.6f;
-        public float airJumpHeight = 1.25f;
-        public int airJumps = 1;
-        public float coyoteTime = 0.12f;
-        public float jumpBuffer = 0.12f;
+        public float airAccel = 6f;
+        public float gravity = -22f;
+        public float maxFallSpeed = 40f;
+        public float jumpHeight = 1.0f;
+        public float coyoteTime = 0.1f;
+        public float jumpBuffer = 0.1f;
 
-        [Header("Dash")]
-        public float dashSpeed = 27f;
-        public float dashDuration = 0.14f;
-        public float dashCooldown = 0.75f;
-        public float dashExitSpeed = 14f;
-
-        [Header("Slide")]
-        public float slideMinSpeed = 6f;
-        public float slideBoost = 4.5f;
-        public float slideMaxSpeed = 17f;
-        public float slideFriction = 5f;
-        public float slideSteer = 2.5f;
+        [Header("Footsteps (metres between steps)")]
+        public float walkStride = 1.8f;
+        public float sprintStride = 2.5f;
+        public float crouchStride = 1.1f;
 
         [Header("Body and camera")]
         public float standHeight = 1.8f;
-        public float slideHeight = 0.9f;
-        public float eyeHeight = 1.62f;
-        public float slideEyeHeight = 0.75f;
-        [Tooltip("Horizontal field of view in degrees.")]
-        public float baseFov = 100f;
-        public float maxFovKick = 12f;
+        public float crouchHeight = 1.15f;
+        public float eyeHeight = 1.65f;
+        public float crouchEyeHeight = 1.0f;
+        [Tooltip("Extra horizontal degrees while sprinting.")]
+        public float sprintFovKick = 6f;
+        [Tooltip("Camera bob height while walking, metres.")]
+        public float headBob = 0.022f;
         public float mouseSensitivity = 0.08f;
-        public float gamepadLookSpeed = 220f;
+        public float gamepadLookSpeed = 200f;
 
         public float JumpVelocity => Mathf.Sqrt(2f * -gravity * jumpHeight);
-        public float AirJumpVelocity => Mathf.Sqrt(2f * -gravity * airJumpHeight);
     }
 }

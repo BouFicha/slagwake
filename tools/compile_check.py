@@ -103,8 +103,14 @@ def main():
 
     editor = glob.glob(os.path.join(scripts, "Editor", "**", "*.cs"), recursive=True)
     if editor:
+        # Package assemblies (URP, AI Navigation...) exist once Unity has compiled the project; reuse them.
+        packages = [d for d in glob.glob(os.path.join(ROOT, "Library", "ScriptAssemblies", "*.dll"))
+                    if not os.path.basename(d).startswith(("Slagwake", "Unity.InputSystem"))]
+        if not packages:
+            print("skip: Slagwake.Editor needs Unity to have compiled the packages once (Library/ScriptAssemblies)")
+            return run_tests(out, input_dll) if "--tests" in sys.argv else None
         editor_refs = [*glob.glob(os.path.join(DATA, "Managed", "UnityEngine", "UnityEditor.*Module.dll")),
-                       out, input_dll]
+                       out, input_dll, *packages]
         global DEFINES
         DEFINES = DEFINES + ["UNITY_EDITOR", "UNITY_EDITOR_WIN"]
         code, errors = csc(os.path.join(CACHE, "Slagwake.Editor.dll"), editor, editor_refs)

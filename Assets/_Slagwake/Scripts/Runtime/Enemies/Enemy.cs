@@ -14,7 +14,9 @@ namespace Slagwake
         [SerializeField] EnemyData data;
 
         public EnemyData Data => data;
-        public Health Health { get; private set; }
+        Health health;
+        /// <summary>Resolved on first use: sibling components (SoldierAI) may wake before this one.</summary>
+        public Health Health => health ? health : health = GetComponent<Health>();
         /// <summary>Any enemy died. Spawners count it, the run awards slag.</summary>
         public static event Action<Enemy> AnyDied;
         public event Action<Enemy> Died;
@@ -26,19 +28,21 @@ namespace Slagwake
 
         void Awake()
         {
-            Health = GetComponent<Health>();
             Health.Configure(data.maxHealth);
             Health.Died += OnDied;
         }
 
         void OnEnable() => Health.ResetHealth();
 
+        public bool Dead => Health.Pool.Dead;
+
         void OnDied(Hit hit)
         {
-            FxPool.Spawn(data.deathFx, transform.position, Quaternion.LookRotation(-hit.Direction));
+            if (data.deathFx) FxPool.Spawn(data.deathFx, transform.position, Quaternion.LookRotation(-hit.Direction));
             if (data.deathClip) AudioSource.PlayClipAtPoint(data.deathClip, transform.position);
             Died?.Invoke(this);
             AnyDied?.Invoke(this);
+            if (data.keepCorpse) return; // the body stays; its behaviour plays the death
             if (Owner != null) Owner.Release(this);
             else gameObject.SetActive(false);
         }
