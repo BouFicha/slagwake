@@ -146,8 +146,7 @@ cam = bpy.data.objects.new("Camera", cam_d)
 bpy.context.collection.objects.link(cam)
 bpy.context.scene.camera = cam
 cam.location = (-0.6, -6.5, 1.7)
-c.look_at(cam, (0.6, 14.0, 3.2))
-cam.rotation_euler.y = 0.0
+c.look_at(cam, drone_pos + Vector((0.25, 0, -0.1)))  # the player aims at the drone: it sits under the crosshair
 # +Y points away from the player, so the eye side (-Y) faces them
 droot.rotation_euler = (drone_pos - Vector(cam.location)).to_track_quat("Y", "Z").to_euler()
 droot.rotation_euler.y += 0.25  # banking mid-strafe

@@ -18,6 +18,7 @@ namespace Slagwake
         public event Action Cleared;
         public int Alive => alive.Count;
         public WaveRunner Runner { get; private set; }
+        public Wave CurrentWave => Runner != null && waves.waves.Length > 0 ? waves.waves[Runner.WaveIndex] : null;
 
         readonly HashSet<Enemy> alive = new HashSet<Enemy>();
         readonly List<SpawnGroup> toSpawn = new List<SpawnGroup>();

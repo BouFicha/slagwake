@@ -1,0 +1,56 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Hud.uss" />
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement name="vignette" class="vignette" picking-mode="Ignore" />
+
+        <ui:VisualElement name="wave" class="wave" picking-mode="Ignore">
+            <ui:Label name="wave-title" class="wave-title" text="WAVE 1 / 1" />
+            <ui:VisualElement name="foes" class="foes" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="damage-arc" class="damage-arc" picking-mode="Ignore" />
+
+        <ui:VisualElement class="cross" picking-mode="Ignore">
+            <ui:VisualElement class="cross-dot" />
+            <ui:VisualElement class="cross-tick cross-t" />
+            <ui:VisualElement class="cross-tick cross-b" />
+            <ui:VisualElement class="cross-tick cross-l" />
+            <ui:VisualElement class="cross-tick cross-r" />
+            <ui:VisualElement name="hit-marker" class="hit-marker">
+                <ui:VisualElement class="hit-tick hit-a" />
+                <ui:VisualElement class="hit-tick hit-b" />
+                <ui:VisualElement class="hit-tick hit-c" />
+                <ui:VisualElement class="hit-tick hit-d" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="panel health" picking-mode="Ignore">
+            <ui:Label class="label" text="FRAME INTEGRITY" />
+            <ui:VisualElement class="row">
+                <ui:Label name="health-num" class="num" text="100" />
+                <ui:Label name="health-max" class="max" text="/ 100" />
+            </ui:VisualElement>
+            <ui:VisualElement name="health-bar" class="bar" />
+            <ui:VisualElement class="dash">
+                <ui:Label class="label" text="DASH" />
+                <ui:VisualElement class="dash-track">
+                    <ui:VisualElement name="dash-fill" class="dash-fill" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="panel ammo" picking-mode="Ignore">
+            <ui:Label name="weapon-name" class="label label-right" text="RIVET DRIVER" />
+            <ui:VisualElement class="row row-right">
+                <ui:Label name="ammo-num" class="num" text="14" />
+                <ui:Label name="ammo-max" class="max" text="/ 14" />
+            </ui:VisualElement>
+            <ui:VisualElement name="rivets" class="rivets" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="banner" class="banner hidden" picking-mode="Ignore">
+            <ui:Label name="banner-title" class="banner-title" text="ARENA CLEARED" />
+            <ui:Label name="banner-sub" class="banner-sub" text="" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

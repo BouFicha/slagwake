@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Slagwake HUD mock</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Every rule here maps to USS: flex, absolute positions, borders, no CSS-only tricks. */
+:root{--cyan:#35E0F0;--cyan-dim:rgba(53,224,240,.28);--molten:#FF6A1A;--ember:#FFB238;--ink:#E8EAEE;--panel:rgba(14,16,20,.55)}
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:#000 url(style-frame-01-smelter.png) center/cover;font-family:"Chakra Petch",sans-serif;color:var(--ink)}
+.hud{position:absolute;inset:0}
+.label{font-size:15px;font-weight:600;letter-spacing:1px;color:rgba(232,234,238,.7)}
+.mono{font-family:"JetBrains Mono",monospace}
+
+/* health, bottom left */
+.health,.ammo{padding:16px 20px;background:rgba(10,12,15,.5);border-radius:6px;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.health{position:absolute;left:40px;bottom:40px;width:400px}
+.health .row{display:flex;align-items:flex-end;gap:14px}
+.health .num{font-size:64px;font-weight:700;line-height:.9;color:var(--ink)}
+.health .max{font-size:20px;color:rgba(232,234,238,.5);padding-bottom:6px}
+.bar{display:flex;gap:4px;margin-top:12px;height:12px}
+.bar i{flex:1;background:var(--cyan);box-shadow:0 0 8px rgba(53,224,240,.6)}
+.bar i.off{background:rgba(232,234,238,.12);box-shadow:none}
+.dash{display:flex;align-items:center;gap:10px;margin-top:14px}
+.dash .pip{width:44px;height:6px;background:var(--cyan);box-shadow:0 0 8px rgba(53,224,240,.6)}
+.dash .pip.charging{background:linear-gradient(90deg,var(--cyan) 40%,rgba(232,234,238,.15) 40%);box-shadow:none}
+
+/* ammo, bottom right */
+.ammo{position:absolute;right:40px;bottom:40px;width:400px;text-align:right}
+.ammo .row{display:flex;justify-content:flex-end;align-items:flex-end;gap:12px}
+.ammo .num{font-size:64px;font-weight:700;line-height:.9}
+.ammo .max{font-size:20px;color:rgba(232,234,238,.5);padding-bottom:6px}
+.rivets{display:flex;justify-content:flex-end;gap:5px;margin-top:12px}
+.rivets i{width:10px;height:18px;border:2px solid var(--cyan);background:var(--cyan)}
+.rivets i.spent{background:transparent;border-color:rgba(232,234,238,.22)}
+.weapon{margin-top:10px}
+
+/* wave, top centre */
+.wave{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px}
+.wave .title{font-size:22px;font-weight:600;letter-spacing:1px}
+.wave .title b{color:var(--molten)}
+.foes{display:flex;gap:6px}
+.foes i{width:12px;height:12px;transform:rotate(45deg);background:var(--molten);box-shadow:0 0 8px rgba(255,106,26,.7)}
+.foes i.dead{background:transparent;border:2px solid rgba(232,234,238,.25);box-shadow:none}
+
+/* crosshair + hit marker */
+.cross{position:absolute;left:960px;top:540px}
+.cross i{position:absolute;background:var(--ink);box-shadow:0 0 4px rgba(0,0,0,.8)}
+.cross .dot{width:4px;height:4px;left:-2px;top:-2px;border-radius:2px}
+.cross .t{width:2px;height:10px;left:-1px;top:-22px}
+.cross .b{width:2px;height:10px;left:-1px;top:12px}
+.cross .l{width:10px;height:2px;left:-22px;top:-1px}
+.cross .r{width:10px;height:2px;left:12px;top:-1px}
+.hit i{position:absolute;width:3px;height:14px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.hit .a{left:14px;top:-28px;transform:rotate(45deg)}
+.hit .b2{left:-17px;top:-28px;transform:rotate(-45deg)}
+.hit .c{left:14px;top:14px;transform:rotate(-45deg)}
+.hit .d{left:-17px;top:14px;transform:rotate(45deg)}
+
+/* damage direction: an orange arc segment toward the attacker */
+.dmg{position:absolute;left:760px;top:340px;width:400px;height:400px;border-radius:200px;border:7px solid transparent;border-top-color:rgba(255,106,26,.9);transform:rotate(-55deg);filter:drop-shadow(0 0 8px rgba(255,106,26,.9))}
+
+
+/* low-health edge glow (molten) */
+.vignette{position:absolute;inset:0;box-shadow:inset 0 0 140px rgba(255,80,20,.18)}
+
+/* reticle note */
+.tag{position:absolute;left:56px;top:40px;font-size:15px;color:rgba(232,234,238,.6)}
+</style></head>
+<body>
+<div class="hud">
+  <div class="vignette"></div>
+  <div class="tag">Slagwake · HUD mock 02 over style frame 01</div>
+
+  <div class="wave">
+    <div class="title">WAVE <b>2</b> / 4</div>
+    <div class="foes"><i></i><i></i><i></i><i class="dead"></i><i class="dead"></i></div>
+  </div>
+
+  <div class="cross"><i class="dot"></i><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i>
+    <div class="hit"><i class="a"></i><i class="b2"></i><i class="c"></i><i class="d"></i></div>
+  </div>
+  <div class="dmg"></div>
+
+  <div class="health">
+    <div class="label">FRAME INTEGRITY</div>
+    <div class="row"><span class="num mono">72</span><span class="max mono">/ 100</span></div>
+    <div class="bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i><i class="off"></i></div>
+    <div class="dash"><span class="label">DASH</span><span class="pip charging"></span></div>
+  </div>
+
+  <div class="ammo">
+    <div class="label">RIVET DRIVER</div>
+    <div class="row"><span class="num mono">9</span><span class="max mono">/ 14</span></div>
+    <div class="rivets"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="spent"></i><i class="spent"></i><i class="spent"></i><i class="spent"></i><i class="spent"></i></div>
+  </div>
+</div>
+</body></html>
