@@ -1,0 +1,64 @@
+/* Slagwake HUD. Colours from docs/PLAN.md: cyan = player, molten = danger. Mock: docs/art/hud-mock-02.png */
+.hud { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    -unity-font-definition: url("Fonts/ChakraPetch-SemiBold.ttf"); color: rgb(232, 234, 238); }
+.hidden { display: none; }
+
+.vignette { position: absolute; left: 0; top: 0; right: 0; bottom: 0; opacity: 0; -unity-background-image-tint-color: rgb(255, 80, 20); }
+
+.label { font-size: 15px; letter-spacing: 1px; color: rgba(232, 234, 238, 0.7); }
+.label-right { -unity-text-align: upper-right; }
+.num { -unity-font-definition: url("Fonts/JetBrainsMono-Bold.ttf"); font-size: 64px; padding: 0; margin: 0; }
+.max { -unity-font-definition: url("Fonts/JetBrainsMono-Bold.ttf"); font-size: 20px; color: rgba(232, 234, 238, 0.5); margin-left: 10px; margin-bottom: 8px; }
+.row { flex-direction: row; align-items: flex-end; }
+.row-right { justify-content: flex-end; }
+
+.panel { position: absolute; bottom: 40px; width: 400px; padding: 16px 20px; border-radius: 6px;
+    background-color: rgba(10, 12, 15, 0.5); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.health { left: 40px; }
+.ammo { right: 40px; }
+
+.bar { flex-direction: row; height: 12px; margin-top: 10px; }
+.bar-seg { flex-grow: 1; margin-right: 4px; background-color: rgb(53, 224, 240); }
+.bar-seg.off { background-color: rgba(232, 234, 238, 0.12); }
+
+.dash { flex-direction: row; align-items: center; margin-top: 12px; }
+.dash-track { width: 44px; height: 6px; margin-left: 10px; background-color: rgba(232, 234, 238, 0.15); }
+.dash-fill { height: 100%; width: 100%; background-color: rgb(53, 224, 240); }
+
+.rivets { flex-direction: row; justify-content: flex-end; margin-top: 12px; }
+.rivet { width: 10px; height: 18px; margin-left: 5px; border-width: 2px; border-color: rgb(53, 224, 240); background-color: rgb(53, 224, 240); }
+.rivet.spent { background-color: rgba(0, 0, 0, 0); border-color: rgba(232, 234, 238, 0.22); }
+.rivets.reloading .rivet { border-color: rgba(53, 224, 240, 0.5); }
+
+.wave { position: absolute; top: 40px; left: 0; right: 0; align-items: center; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.wave-title { font-size: 22px; letter-spacing: 1px; }
+.foes { flex-direction: row; margin-top: 8px; }
+.foe { width: 12px; height: 12px; margin: 0 3px; rotate: 45deg; background-color: rgb(255, 106, 26); }
+.foe.dead { background-color: rgba(0, 0, 0, 0); border-width: 2px; border-color: rgba(232, 234, 238, 0.25); }
+
+/* crosshair: children are placed around a zero-size centre point */
+.cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.cross-dot { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 2px; background-color: rgb(232, 234, 238); }
+.cross-tick { position: absolute; background-color: rgb(232, 234, 238); }
+.cross-t { left: -1px; top: -22px; width: 2px; height: 10px; }
+.cross-b { left: -1px; top: 12px; width: 2px; height: 10px; }
+.cross-l { left: -22px; top: -1px; width: 10px; height: 2px; }
+.cross-r { left: 12px; top: -1px; width: 10px; height: 2px; }
+
+.hit-marker { position: absolute; left: 0; top: 0; opacity: 0; }
+.hit-marker.kill { scale: 1.5 1.5; }
+.hit-tick { position: absolute; width: 3px; height: 14px; background-color: rgb(53, 224, 240); }
+.hit-marker.kill .hit-tick { background-color: rgb(255, 255, 255); }
+.hit-a { left: 14px; top: -28px; rotate: 45deg; }
+.hit-b { left: -17px; top: -28px; rotate: -45deg; }
+.hit-c { left: 14px; top: 14px; rotate: -45deg; }
+.hit-d { left: -17px; top: 14px; rotate: 45deg; }
+
+/* damage direction: top border of a circle, rotated toward the attacker */
+.damage-arc { position: absolute; left: 50%; top: 50%; width: 400px; height: 400px; translate: -200px -200px;
+    border-radius: 200px; border-width: 7px; border-color: rgba(0, 0, 0, 0); border-top-color: rgba(255, 106, 26, 0.9); opacity: 0; }
+
+.banner { position: absolute; top: 30%; left: 0; right: 0; align-items: center; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
+.banner-title { font-size: 56px; letter-spacing: 2px; }
+.banner-title.danger { color: rgb(255, 106, 26); }
+.banner-sub { font-size: 20px; margin-top: 8px; color: rgba(232, 234, 238, 0.8); }
