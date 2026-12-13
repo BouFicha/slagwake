@@ -73,8 +73,22 @@ def package_dll(name, folder, asm):
     return out
 
 
+def check_unity_object_files():
+    """Unity finds a MonoBehaviour/ScriptableObject's script by file name: class Foo must live in Foo.cs."""
+    bad = []
+    for path in glob.glob(os.path.join(ROOT, "Assets", "_Slagwake", "Scripts", "**", "*.cs"), recursive=True):
+        src = open(path, encoding="utf-8").read()
+        for m in re.finditer(r"class\s+(\w+)\s*:\s*(MonoBehaviour|ScriptableObject|EnemyData|PooledFx)\b", src):
+            if m.group(1) != os.path.splitext(os.path.basename(path))[0]:
+                bad.append(f"{os.path.relpath(path, ROOT)}: class {m.group(1)} must be in {m.group(1)}.cs")
+    if bad:
+        print("fail: Unity object class/file names\n" + "\n".join(bad))
+        sys.exit(1)
+
+
 def main():
     os.makedirs(CACHE, exist_ok=True)
+    check_unity_object_files()
     input_dll = package_dll("com.unity.inputsystem", "InputSystem", "Unity.InputSystem")
 
     scripts = os.path.join(ROOT, "Assets", "_Slagwake", "Scripts")

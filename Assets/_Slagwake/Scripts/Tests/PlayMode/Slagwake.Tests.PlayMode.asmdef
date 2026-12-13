@@ -1,0 +1,9 @@
+{
+    "name": "Slagwake.Tests.PlayMode",
+    "rootNamespace": "Slagwake.Tests",
+    "references": ["Slagwake.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}
