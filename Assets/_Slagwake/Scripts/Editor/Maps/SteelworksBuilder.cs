@@ -95,6 +95,7 @@ namespace Slagwake.Editor
             RailSpur(k);
             YardDressing(k);
             Mission(k);
+            Dressing(k);
             Viewpoints(k);
             return k.Save();
         }
@@ -473,6 +474,37 @@ namespace Slagwake.Editor
             var exit = k.Objective<ReachObjective>("Get out through the slag yard", new Vector3(-46f, 0, 108f));
             exit.radius = 5f;
             exit.onStart = new[] { Hale("Out through the slag yard. North gate. Don't stop.", 10f) };
+        }
+
+        /// <summary>
+        /// Weeds in the yard gravel and thick along the fences, rushes on the river bank, junk around the crate
+        /// stacks, a car by the office, power lines along both roads, snow and furnace ash falling through the lamp
+        /// light, and the front flashing to the south beyond the river.
+        /// </summary>
+        static void Dressing(MapKit k)
+        {
+            float N(float x, float z) => Fbm(x / 14f, z / 14f); // the noise the terrain paint uses
+            bool Yard(float x, float z) => Mathf.Abs(x) < 88f && z > -92f && z < 104f;
+            bool Slag(float x, float z) => x < -12f && z > 34f;
+            bool Fence(float x, float z) => Mathf.Abs(x) > 80f || z > 96f || z < -84f;
+            k.Cover(new Rect(-100, -130, 200, 245), 60f,
+                ("grass", 1f, (x, z, slope) => Yard(x, z) ? (OnRoad(x, z) || Slag(x, z) ? 0f : (Fence(x, z) ? 1.2f : 0.25f) * S(0.5f, 0.38f, N(x, z)))
+                    : z < -92f && z > -122f && k.Height(x, z) > -1.6f ? 1.3f * S(0.55f, 0.4f, Fbm(x / 9f, z / 9f)) : 0f));
+            foreach (var p in new[]
+                     {
+                         new Vector3(-20, 0, -70), new Vector3(20, 0, -66), new Vector3(-8, 0, -40), new Vector3(16, 0, -8), new Vector3(-12, 0, 14),
+                         new Vector3(30, 0, 8), new Vector3(70, 0, -2), new Vector3(70, 0, -60), new Vector3(-70, 0, -60), new Vector3(-12, 0, 40),
+                     })
+                k.Litter(p, 4f, 5, "can_rusted", "oil_tin", "rusted_wheel_rim_02", "wooden_bucket_02", "metal_toolbox", "can_rusted");
+            k.PropFit("covered_car", new Vector3(23.5f, 0f, -55f), 90f);
+            k.PropFit("industrial_storage_cart", new Vector3(-22f, 0f, -18f), 30f);
+            k.PropFit("portable_welding_cart", new Vector3(-20f, 0f, 22f), 250f);
+            k.PropFit("industrial_storage_cart", new Vector3(62f, 0f, -36f), 100f);
+            k.Wires(28f, new Vector2(10.5f, -88f), new Vector2(10.5f, 50f));
+            k.Wires(30f, new Vector2(-84f, -34.5f), new Vector2(84f, -34.5f));
+            k.Weather("Snow", new Color(0.62f, 0.66f, 0.74f, 0.8f), 800f, new Vector2(0.02f, 0.045f), 1f, new Vector3(0.5f, 0f, 0.3f));
+            k.Weather("Ash", new Color(0.2f, 0.19f, 0.18f, 0.9f), 220f, new Vector2(0.015f, 0.035f), 0.5f, new Vector3(0.8f, 0f, 0.4f));
+            k.Front(200f, new Color(1f, 0.55f, 0.3f), 0.55f, 0.55f);
         }
 
         static void Viewpoints(MapKit k)

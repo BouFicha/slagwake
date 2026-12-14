@@ -80,6 +80,7 @@ namespace Slagwake.Editor
             Battery(k);
             var radio = ObservatoryHill(k);
             Mission(k, radio);
+            Dressing(k);
             Viewpoints(k);
             return k.Save();
         }
@@ -266,6 +267,33 @@ namespace Slagwake.Editor
             var stop = k.Use("Stop Veil from radioing the fire order", radioPos, "Hold E to cut the radio", 2f);
             stop.onStart = new[] { Veil("All guns in the pass, this is Veil. Fire order stands. On my mark...") };
             stop.onDone = new[] { Ward("No more orders, Veil.") };
+        }
+
+        /// <summary>
+        /// The forest floor: dry grass, ferns and scrub between the pines (none on the road or the snow patches),
+        /// deadfall, stumps, roots and boulders, a telephone line up the road to the observatory, light snow, and the
+        /// guns in the pass thudding to the north.
+        /// </summary>
+        static void Dressing(MapKit k)
+        {
+            bool Road(float x, float z) => z < 46f && Mathf.Abs(x - RoadX(z)) < 4f;
+            float Bare(float x, float z) => S(0.56f, 0.42f, Fbm(x / 12f, z / 12f)); // the snow patches the terrain paint uses
+            k.Cover(new Rect(-140, -200, 280, 360), 60f,
+                ("grass", 1f, (x, z, slope) => Road(x, z) || slope > 30f ? 0f
+                    : z < 44f ? 1.3f * Bare(x, z) * (0.3f + 0.7f * Fbm(x / 5f + 3f, z / 5f)) + (Mathf.Abs(x - RoadX(z)) < 7f ? 0.8f * Bare(x, z) : 0f)
+                    : 0.25f * S(0.62f, 0.5f, Fbm(x / 12f, z / 12f))),
+                ("fern_02", 1.2f, (x, z, slope) => z < 40f && !Road(x, z) && slope < 28f ? 0.12f * Bare(x, z) * S(0.45f, 0.65f, Fbm(x / 25f + 11f, z / 25f)) : 0f));
+            k.Scatter(new Rect(-125, -195, 250, 238), 420, 32f, (x, z) => Mathf.Abs(x - RoadX(z)) > 6f,
+                ("dead_tree_trunk", 0.9f, 1.3f, true, 0.05f), ("dead_tree_trunk_02", 0.8f, 1.1f, true, 0.2f), ("tree_stump_02", 0.8f, 1.2f, true, 0.12f),
+                ("pine_roots", 0.9f, 1.3f, false, 0.02f), ("root_cluster_01", 0.6f, 0.9f, true, 0.15f), ("bark_debris_01", 1f, 1.5f, false, 0.02f),
+                ("dry_branches_medium_01", 0.9f, 1.4f, false, 0.02f), ("boulder_01", 0.7f, 1.5f, true, 0.25f),
+                ("namaqualand_boulder_02", 0.6f, 1.2f, true, 0.2f), ("fir_sapling", 0.8f, 1.4f, false, 0.02f));
+            var line = new System.Collections.Generic.List<Vector2>();
+            for (var z = -185f; z <= 40f; z += 15f) line.Add(new Vector2(RoadX(z) + 6.5f, z));
+            line.Add(new Vector2(-16f, 96f));
+            k.Wires(26f, line.ToArray());
+            k.Weather("Snow", new Color(0.9f, 0.92f, 0.96f, 0.8f), 600f, new Vector2(0.025f, 0.05f), 0.9f, new Vector3(0.4f, 0f, 0.25f));
+            k.Front(0f, new Color(1f, 0.62f, 0.38f), 0.35f, 0.5f);
         }
 
         static void Viewpoints(MapKit k)

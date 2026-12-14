@@ -561,6 +561,332 @@ namespace Slagwake.Editor
             return go;
         }
 
+        // ---------------------------------------------------------------- ground cover, debris, wires, weather
+
+        readonly Dictionary<string, (Mesh mesh, Material[] mats, Quaternion rot, Vector3 scale)[]> sets =
+            new Dictionary<string, (Mesh, Material[], Quaternion, Vector3)[]>();
+
+        /// <summary>
+        /// The single pieces of a Poly Haven set (its variants stand side by side in one model): mesh, materials and
+        /// the piece's own turn and scale. Lower LODs are left out.
+        /// </summary>
+        public (Mesh mesh, Material[] mats, Quaternion rot, Vector3 scale)[] Pieces(string id)
+        {
+            if (sets.TryGetValue(id, out var p)) return p;
+            var root = Model(id).transform;
+            p = root.GetComponentsInChildren<MeshFilter>(true)
+                .Where(f => f.sharedMesh && (!f.name.Contains("_LOD") || f.name.EndsWith("_LOD0")))
+                .Select(f => (f.sharedMesh, f.GetComponent<MeshRenderer>().sharedMaterials, Quaternion.Inverse(root.rotation) * f.transform.rotation,
+                    f.transform.lossyScale))
+                .ToArray();
+            if (p.Length == 0) throw new Exception($"{id} has no meshes");
+            return sets[id] = p;
+        }
+
+        /// <summary>Is the ground at (x, z) open: no building, track, prop or trunk standing on it?</summary>
+        public bool Open(float x, float z) =>
+            !Physics.Raycast(new Vector3(x, Height(x, z) + 40f, z), Vector3.down, out var hit, 41f, ~0, QueryTriggerInteraction.Ignore)
+            || hit.collider is TerrainCollider;
+
+        public float Slope(float x, float z)
+        {
+            var d = Terrain.terrainData;
+            return d.GetSteepness((x - Terrain.transform.position.x) / d.size.x, (z - Terrain.transform.position.z) / d.size.z);
+        }
+
+        /// <summary>One piece of a set standing on the ground at p: turned, scaled and sunk by sink metres.</summary>
+        public GameObject Piece(string id, int index, Vector3 p, float yaw, float scale, bool collider, float sink = 0f)
+        {
+            var (mesh, mats, rot, s) = Pieces(id)[index];
+            var go = new GameObject(mesh.name);
+            go.transform.SetParent(Props, false);
+            go.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f) * rot);
+            go.transform.localScale = s * scale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            go.transform.position += Vector3.up * (p.y - r.bounds.min.y - sink);
+            if (collider) FitBox(go);
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+            return go;
+        }
+
+        /// <summary>Pieces of the given sets scattered over area where allowed, open and no steeper than maxSlope.</summary>
+        public int Scatter(Rect area, int count, float maxSlope, Func<float, float, bool> allowed,
+            params (string id, float min, float max, bool collider, float sink)[] kinds)
+        {
+            Physics.SyncTransforms();
+            var placed = 0;
+            for (var tries = 0; tries < count * 4 && placed < count; tries++)
+            {
+                float x = R(area.xMin, area.xMax), z = R(area.yMin, area.yMax);
+                if (!allowed(x, z) || Slope(x, z) > maxSlope || !Open(x, z)) continue;
+                var (id, min, max, collider, sink) = kinds[rng.Next(kinds.Length)];
+                var scale = R(min, max);
+                Piece(id, rng.Next(Pieces(id).Length), T(x, z), R(0f, 360f), scale, collider, sink * scale);
+                placed++;
+            }
+            return placed;
+        }
+
+        /// <summary>Small whole props (tins, buckets, tools) dropped around a spot where the ground is open.</summary>
+        public void Litter(Vector3 center, float radius, int count, params string[] ids)
+        {
+            Physics.SyncTransforms();
+            for (int placed = 0, tries = 0; placed < count && tries < count * 6; tries++)
+            {
+                var p = center + Quaternion.Euler(0f, R(0f, 360f), 0f) * Vector3.forward * R(0.4f, radius);
+                if (!Open(p.x, p.z)) continue;
+                PropFit(Pick(ids), T(p.x, p.z), R(0f, 360f), 1f, false);
+                placed++;
+            }
+        }
+
+        /// <summary>
+        /// Grass, ferns and low shrubs as terrain detail meshes, drawn instanced out to distance metres. Each kind is a
+        /// Poly Haven set whose pieces all become prototypes, with a rule for how many clumps grow per square metre at
+        /// (x, z, slope). Nothing grows where something solid stands.
+        /// </summary>
+        public void Cover(Rect area, float distance, params (string id, float scale, Func<float, float, float, float> perSquareMetre)[] kinds)
+        {
+            const int res = 1024;
+            var data = Terrain.terrainData;
+            data.SetDetailResolution(res, 32);
+            data.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
+            var protos = new List<DetailPrototype>();
+            var first = new int[kinds.Length];
+            var counts = new int[kinds.Length];
+            for (var k = 0; k < kinds.Length; k++)
+            {
+                first[k] = protos.Count;
+                if (kinds[k].id == "grass")
+                {
+                    // grass as the terrain's own waving cards (tools/bake_assets.py grass): dense for little cost
+                    var cards = Directory.GetFiles($"{Baked}/Grass", "*.png").Select(AssetDatabase.LoadAssetAtPath<Texture2D>).ToArray();
+                    if (cards.Length == 0) throw new Exception("no grass cards: run python tools/bake_assets.py grass");
+                    foreach (var card in cards)
+                    {
+                        var h = kinds[k].scale;
+                        var aspect = card.width / (float)card.height;
+                        protos.Add(new DetailPrototype
+                        {
+                            prototypeTexture = card, renderMode = DetailRenderMode.Grass, minHeight = 0.45f * h, maxHeight = 0.8f * h,
+                            minWidth = 0.45f * h * aspect, maxWidth = 0.8f * h * aspect, noiseSpread = 0.35f,
+                            healthyColor = new Color(0.82f, 0.8f, 0.74f), dryColor = new Color(0.66f, 0.6f, 0.52f),
+                        });
+                    }
+                    counts[k] = cards.Length;
+                    continue;
+                }
+                var set = Pieces(kinds[k].id);
+                // tens of thousands are drawn: the scans' big clumps (thousands of triangles each) stay out
+                var light = Enumerable.Range(0, set.Length).Where(i => Tris(set[i].mesh) <= 1500).ToArray();
+                if (light.Length == 0) throw new Exception($"{kinds[k].id}: every piece is over 1500 triangles");
+                counts[k] = light.Length;
+                foreach (var i in light)
+                {
+                    var proto = new DetailPrototype
+                    {
+                        usePrototypeMesh = true, prototype = DetailPiece(kinds[k].id, i), renderMode = DetailRenderMode.VertexLit, useInstancing = true,
+                        minWidth = 0.8f * kinds[k].scale, maxWidth = 1.25f * kinds[k].scale, minHeight = 0.8f * kinds[k].scale,
+                        maxHeight = 1.3f * kinds[k].scale, noiseSpread = 0.3f, healthyColor = Color.white, dryColor = Color.white,
+                    };
+                    if (!proto.Validate(out var why)) throw new Exception($"{kinds[k].id} piece {i}: {why}");
+                    protos.Add(proto);
+                }
+            }
+            data.detailPrototypes = protos.ToArray();
+            var maps = protos.Select(_ => new int[res, res]).ToArray();
+            var origin = Terrain.transform.position;
+            var cell = data.size.x / res;
+            Physics.SyncTransforms();
+            for (var zi = 0; zi < res; zi++)
+            for (var xi = 0; xi < res; xi++)
+            {
+                float x = origin.x + (xi + 0.5f) * cell, z = origin.z + (zi + 0.5f) * cell;
+                if (!area.Contains(new Vector2(x, z))) continue;
+                var slope = data.GetSteepness((xi + 0.5f) / res, (zi + 0.5f) / res);
+                bool? open = null;
+                for (var k = 0; k < kinds.Length; k++)
+                {
+                    var expected = kinds[k].perSquareMetre(x, z, slope) * cell * cell;
+                    var n = (int)expected + (rng.NextDouble() < expected - (int)expected ? 1 : 0);
+                    if (n == 0) continue;
+                    open ??= Open(x, z);
+                    if (!open.Value) break;
+                    for (var j = 0; j < n; j++) maps[first[k] + rng.Next(counts[k])][zi, xi]++;
+                }
+            }
+            for (var i = 0; i < maps.Length; i++) data.SetDetailLayer(0, 0, i, maps[i]);
+            data.wavingGrassTint = Color.white;
+            data.wavingGrassStrength = 0.2f;
+            data.wavingGrassAmount = 0.25f;
+            data.wavingGrassSpeed = 0.35f;
+            Terrain.detailObjectDistance = distance;
+            Terrain.detailObjectDensity = 1f;
+        }
+
+        static readonly Color Winter = new Color(0.92f, 0.86f, 0.7f); // January: what green the scans keep goes toward straw
+
+        static int Tris(Mesh m)
+        {
+            var n = 0;
+            for (var i = 0; i < m.subMeshCount; i++) n += (int)m.GetIndexCount(i) / 3;
+            return n;
+        }
+
+        /// <summary>A set piece as a detail prefab: its turn and scale baked into the mesh, instancing on, winter tint.</summary>
+        static GameObject DetailPiece(string id, int index)
+        {
+            var dir = $"{Generated}/Details";
+            Folder(dir);
+            var root = Model(id).transform;
+            var f = root.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh && (!m.name.Contains("_LOD") || m.name.EndsWith("_LOD0"))).ElementAt(index);
+            var rot = Quaternion.Inverse(root.rotation) * f.transform.rotation;
+            var xf = Matrix4x4.TRS(Vector3.zero, rot, f.transform.lossyScale);
+            var src = f.sharedMesh;
+            var mesh = Object.Instantiate(src);
+            mesh.name = $"{id}_{index}";
+            mesh.vertices = src.vertices.Select(v => xf.MultiplyPoint3x4(v)).ToArray();
+            mesh.normals = src.normals.Select(n => (rot * n).normalized).ToArray();
+            mesh.tangents = src.tangents.Select(t => { var d = rot * new Vector3(t.x, t.y, t.z); return new Vector4(d.x, d.y, d.z, t.w); }).ToArray();
+            mesh.RecalculateBounds();
+            Geo.Save(mesh, $"{dir}/{mesh.name}.asset");
+            var go = new GameObject(mesh.name);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = f.GetComponent<MeshRenderer>().sharedMaterials.Select(m =>
+            {
+                var copy = new Material(m) { name = $"Detail_{m.name}", enableInstancing = true };
+                if (copy.HasProperty("baseColorFactor")) copy.SetColor("baseColorFactor", copy.GetColor("baseColorFactor") * Winter);
+                return Asset(copy, $"{dir}/{copy.name}.mat");
+            }).ToArray();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{dir}/{mesh.name}.prefab");
+            Object.DestroyImmediate(go);
+            return prefab;
+        }
+
+        Material insulator;
+
+        /// <summary>
+        /// A telegraph or power line along a path of (x, z) points: wooden poles every spacing metres (none where
+        /// something solid stands) and three wires sagging between the crossarms.
+        /// </summary>
+        public GameObject Wires(float spacing, params Vector2[] path)
+        {
+            Physics.SyncTransforms();
+            var spots = new List<Vector2>();
+            var carry = 0f;
+            for (var i = 0; i + 1 < path.Length; i++)
+            {
+                var seg = path[i + 1] - path[i];
+                var len = seg.magnitude;
+                var d = carry;
+                for (; d < len; d += spacing) spots.Add(path[i] + seg * (d / len));
+                carry = d - len;
+            }
+            spots = spots.Where(s => Open(s.x, s.y)).ToList();
+            insulator ??= Plain("Insulator", new Color(0.72f, 0.74f, 0.7f), 0.7f);
+            var origin = T(spots[0].x, spots[0].y);
+            var c = Build(origin);
+            var arms = new List<Vector3[]>();
+            for (var i = 0; i < spots.Count; i++)
+            {
+                var along = (spots[Mathf.Min(i + 1, spots.Count - 1)] - spots[Mathf.Max(i - 1, 0)]).normalized;
+                var side = new Vector3(along.y, 0f, -along.x);
+                var foot = T(spots[i].x, spots[i].y) - origin;
+                c.Pipe(foot + Vector3.down * 0.4f, foot + Vector3.up * 7.7f, 0.11f, Structures.Sleeper, 3f, true, 8);
+                c.Box(foot + Vector3.up * 7.3f, new Vector3(1.9f, 0.1f, 0.1f), Structures.Sleeper, 1f, false, new Vector3(0f, Mathf.Atan2(-side.z, side.x) * Mathf.Rad2Deg, 0f));
+                var ends = new[] { foot + Vector3.up * 7.35f - side * 0.8f, foot + Vector3.up * 7.7f, foot + Vector3.up * 7.35f + side * 0.8f };
+                foreach (var e in ends) c.Pipe(e, e + Vector3.up * 0.14f, 0.035f, insulator, 1f, false, 6);
+                arms.Add(ends.Select(e => e + Vector3.up * 0.13f).ToArray());
+            }
+            for (var i = 0; i + 1 < arms.Count; i++)
+            for (var w = 0; w < 3; w++)
+            {
+                Vector3 a = arms[i][w], b = arms[i + 1][w];
+                var sag = 0.018f * (b - a).magnitude;
+                const int segments = 10;
+                Vector3 At(int s) => Vector3.Lerp(a, b, s / (float)segments) + Vector3.down * (4f * sag * s / segments * (1f - s / (float)segments));
+                for (var s = 0; s < segments; s++) c.Pipe(At(s), At(s + 1), 0.009f, Structures.DarkSteel, 1f, false, 4);
+            }
+            return Finish(c, "Wires");
+        }
+
+        /// <summary>
+        /// Snow or ash falling around the player: a box of flakes kept over the camera, falling in world space and
+        /// stopped by roofs. Call after SpawnPlayer, so the air is already full where the player starts. The flakes
+        /// glow faintly by themselves: lit ones vanish in the dark between the lamps.
+        /// </summary>
+        public ParticleSystem Weather(string name, Color color, float rate, Vector2 size, float fall, Vector3 wind)
+        {
+            var mat = Particle(name, color, false, SoftDot());
+            var go = Child(name, Lights, (Player ? Player.transform.position : Vector3.zero) + Vector3.up * 12f);
+            go.AddComponent<FollowCamera>();
+            var ps = go.AddComponent<ParticleSystem>();
+            var life = 24f / fall;
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = life;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = Mathf.CeilToInt(rate * life * 1.1f);
+            var em = ps.emission;
+            em.rateOverTime = rate;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(36f, 1f, 36f);
+            var vel = ps.velocityOverLifetime;
+            vel.enabled = true;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = wind.x;
+            vel.y = -fall;
+            vel.z = wind.z;
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.35f;
+            noise.frequency = 0.25f;
+            noise.scrollSpeed = 0.3f;
+            noise.quality = ParticleSystemNoiseQuality.Low;
+            var collision = ps.collision;
+            collision.enabled = true;
+            collision.type = ParticleSystemCollisionType.World;
+            collision.quality = ParticleSystemCollisionQuality.Low;
+            collision.lifetimeLoss = 1f;
+            collision.collidesWith = ~((1 << Layers.Player) | (1 << Layers.Enemy) | (1 << Layers.Viewmodel) | (1 << Layers.Projectile));
+            var rend = go.GetComponent<ParticleSystemRenderer>();
+            rend.sharedMaterial = mat;
+            rend.shadowCastingMode = ShadowCastingMode.Off;
+            rend.receiveShadows = false;
+            return ps;
+        }
+
+        /// <summary>The war beyond the hills, toward azimuth: low flashes that light the scene from that side, thunder later.</summary>
+        public DistantGuns Front(float azimuth, Color color, float glow, float volume)
+        {
+            var go = Child("Front", Lights);
+            go.transform.rotation = Quaternion.LookRotation(-Direction(azimuth, 4f));
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = color;
+            light.intensity = 0f;
+            light.shadows = LightShadows.None;
+            light.enabled = false;
+            var thunder = go.AddComponent<AudioSource>();
+            thunder.playOnAwake = false;
+            thunder.spatialBlend = 0f;
+            thunder.volume = volume;
+            go.AddComponent<AudioLowPassFilter>().cutoffFrequency = 650f;
+            var guns = go.AddComponent<DistantGuns>();
+            guns.glow = light;
+            guns.thunder = thunder;
+            guns.booms = new[] { Audio.Explosion };
+            guns.glowIntensity = glow;
+            return guns;
+        }
+
         // ---------------------------------------------------------------- actors and mission
 
         static GameObject Prefab(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"{ContentBuilder.PrefabDir}/{name}.prefab");

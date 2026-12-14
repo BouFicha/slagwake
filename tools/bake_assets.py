@@ -1,7 +1,7 @@
 """Run our Blender scripts on the fetched art: trees, first-person arms, the Ash Legion soldier; blue the gun steel.
 
     python tools/bake_assets.py            # everything
-    python tools/bake_assets.py arms       # one bake: trees, arms, soldier or guns
+    python tools/bake_assets.py arms       # one bake: trees, arms, soldier, guns or grass
     python tools/bake_assets.py --preview  # also write check renders to FetchCache/bake_preview/
 
 Run tools/fetch_assets.py first. Outputs go to Assets/_Slagwake/ThirdParty/Baked/ (only .meta files committed).
@@ -59,14 +59,37 @@ def blue_guns():
     return done
 
 
+# the five dry clumps drawn at the foot of grass_medium_01's atlas (left, top, right, bottom in the 1k map)
+GRASS_CARDS = [(195, 755, 512, 902), (595, 765, 835, 888), (25, 885, 205, 1012), (245, 895, 510, 1012), (590, 880, 800, 1012)]
+
+
+def grass_cards():
+    """Terrain grass cards: each clump of the atlas cut to its own alpha. Needs fetch_assets' cutout PNG."""
+    from PIL import Image
+    src = Image.open(os.path.join(PH, "Models", "grass_medium_01", "textures", "grass_medium_01_diff_1ka.png")).convert("RGBA")
+    out = os.path.join(BAKED, "Grass")
+    os.makedirs(out, exist_ok=True)
+    done = []
+    for i, box in enumerate(GRASS_CARDS):
+        card = src.crop(box)
+        card = card.crop(card.getchannel("A").point(lambda v: 255 if v > 64 else 0).getbbox())
+        name = f"grass_card_{i}.png"
+        card.save(os.path.join(out, name))
+        done.append(name)
+    return done
+
+
 def main():
-    names = [a for a in sys.argv[1:] if not a.startswith("--")] or [*BAKES, "guns"]
+    names = [a for a in sys.argv[1:] if not a.startswith("--")] or [*BAKES, "guns", "grass"]
     preview = "--preview" in sys.argv
     if not os.path.isdir(UAL) or not os.path.isdir(PH):
         sys.exit("fail: run python tools/fetch_assets.py first")
     for name in names:
         if name == "guns":
             print("ok: guns: " + ", ".join(blue_guns()))
+            continue
+        if name == "grass":
+            print("ok: grass: " + ", ".join(grass_cards()))
             continue
         script, args = BAKES[name]
         if preview and name != "trees":
