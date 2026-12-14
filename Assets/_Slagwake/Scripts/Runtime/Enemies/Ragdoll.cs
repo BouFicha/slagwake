@@ -71,6 +71,7 @@ namespace Slagwake
         /// <summary>Let go: the body falls from the pose it is in, carried on by velocity and pushed at point by impulse.</summary>
         public void GoLimp(Vector3 point, Vector3 impulse, Vector3 velocity)
         {
+            Init();
             if (Limp) return;
             animator.enabled = false;
             for (var i = 0; i < bodies.Length; i++)
