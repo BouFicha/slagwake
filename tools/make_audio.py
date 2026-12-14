@@ -146,26 +146,38 @@ def weapons():
         save("carbine_shot", gunshot(2.0, 2800, 70, 0.07, 0.12, 1.8, 0.45, [(0.27, 0.18), (0.66, 0.1)])),
         save("pistol_shot", gunshot(1.2, 3200, 95, 0.05, 0.07, 1.0, 0.25, [(0.22, 0.12)], drive=2.0)),
     ]
-    # bolt: lift, pull back, push forward, turn down
-    bolt = np.zeros(int(1.0 * SR))
-    place(bolt, click([1800, 3100, 4600], 0.02, 0.08, 1.0), 0.02)
-    place(bolt, slide(0.16, 1200, 5000, 0.4), 0.09)
-    place(bolt, click([1300, 2700, 3900, 6100], 0.03, 0.1, 1.3), 0.24)  # bolt back, case out
-    place(bolt, click([5200, 7100], 0.05, 0.12, 0.25), 0.29)  # brass tinkle
-    place(bolt, slide(0.14, 1500, 6000, 0.35), 0.45)
-    place(bolt, click([1500, 2900, 4100], 0.025, 0.09, 1.2), 0.58)
-    place(bolt, click([2100, 3400], 0.015, 0.06, 0.8), 0.68)
-    out.append(save("rifle_bolt", reverb(bolt, 0.4, 0.06, 5000, 0.15), 0.7))
-    # reload: clip in, rounds stripped down, bolt home
-    rel = np.zeros(int(2.4 * SR))
-    place(rel, click([1700, 2900], 0.02, 0.08, 1.0), 0.15)
-    place(rel, slide(0.3, 900, 4000, 0.5), 0.55)
+    # the bolt and the loads, each cut to its moment on the gun's timeline (Runtime/Weapons/WeaponMoves.cs)
+    opn = np.zeros(int(0.55 * SR))  # handle up, bolt drawn back to the stop
+    place(opn, click([1800, 3100, 4600], 0.02, 0.08, 1.0), 0.01)
+    place(opn, slide(0.18, 1200, 5000, 0.4), 0.15)
+    place(opn, click([5200, 7100], 0.04, 0.1, 0.25), 0.3)  # the extractor flicks the case
+    place(opn, click([1300, 2700, 3900, 6100], 0.03, 0.1, 1.3), 0.33)
+    out.append(save("bolt_open", reverb(opn, 0.4, 0.06, 5000, 0.15), 0.7))
+    cls = np.zeros(int(0.5 * SR))  # bolt run home, handle turned down
+    place(cls, slide(0.15, 1500, 6000, 0.35), 0.0)
+    place(cls, click([1500, 2900, 4100], 0.025, 0.09, 1.2), 0.165)
+    place(cls, click([2100, 3400], 0.015, 0.06, 0.8), 0.3)
+    out.append(save("bolt_close", reverb(cls, 0.4, 0.06, 5000, 0.15), 0.7))
+    clip = np.zeros(int(0.6 * SR))  # clip into the guide, five rounds thumbed down
+    place(clip, click([1700, 2900], 0.02, 0.08, 1.0), 0.005)
+    place(clip, slide(0.27, 900, 4000, 0.5), 0.08)
     for i in range(5):
-        place(rel, click([2600 + 150 * i, 4300], 0.012, 0.05, 0.5), 0.6 + i * 0.055)
-    place(rel, click([1200, 2500, 3800], 0.03, 0.1, 1.2), 1.35)
-    place(rel, slide(0.15, 1500, 6000, 0.3), 1.75)
-    place(rel, click([1500, 2900, 4100], 0.025, 0.09, 1.2), 1.95)
-    out.append(save("reload", reverb(rel, 0.4, 0.06, 5000, 0.15), 0.7))
+        place(clip, click([2600 + 150 * i, 4300], 0.012, 0.05, 0.5), 0.1 + i * 0.055)
+    out.append(save("clip_load", reverb(clip, 0.4, 0.06, 5000, 0.15), 0.7))
+    mag_out = np.zeros(int(0.4 * SR))  # catch pressed, magazine slides out
+    place(mag_out, click([2400, 3800], 0.012, 0.05, 0.8), 0.0)
+    place(mag_out, slide(0.12, 900, 3500, 0.5), 0.02)
+    out.append(save("mag_out", reverb(mag_out, 0.3, 0.05, 5000, 0.12), 0.6))
+    mag_in = np.zeros(int(0.35 * SR))  # magazine shoved home
+    place(mag_in, slide(0.05, 900, 3500, 0.4), 0.0)
+    place(mag_in, click([900, 1700, 2600, 3900], 0.02, 0.1, 1.4), 0.03)
+    out.append(save("mag_in", reverb(mag_in, 0.3, 0.05, 5000, 0.12), 0.75))
+    rel = np.zeros(int(0.35 * SR))  # slide let go: it slams forward
+    place(rel, slide(0.03, 1500, 6000, 0.4), 0.0)
+    place(rel, click([1300, 2400, 3700, 5200], 0.025, 0.12, 1.5), 0.025)
+    out.append(save("slide_release", reverb(rel, 0.3, 0.05, 5000, 0.12), 0.8))
+    for i, modes in enumerate(([3900, 6100, 8800], [4400, 6900, 9300], [3500, 5600, 8100], [4800, 7300, 9900])):
+        out.append(save(f"shell_{i + 1}", click(modes, 0.06 + 0.02 * i, 0.3, 1.0), 0.5))  # brass on stone
     out.append(save("dry_fire", click([2200, 3600, 5100], 0.015, 0.12, 1.0), 0.5))
     out.append(save("use_click", click([900, 1900, 3100], 0.03, 0.15, 1.0), 0.5))
     return out

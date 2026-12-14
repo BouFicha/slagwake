@@ -26,7 +26,9 @@ BAKES = {
 
 
 GUNS = ["bolt_action_rifle_7_62", "service_pistol"]
-BLUING = (0.42, 0.45, 0.5)  # albedo multiplier on metal: dark, slightly blue oxide instead of bare steel
+BLUING = (0.25, 0.27, 0.32)  # albedo multiplier on metal: near-black blue oxide; lighter reads as chrome in low sun
+METAL_ROUGH = 0.6  # least roughness on steel: the scans' 0.3 mirrors bright snow and sky
+METAL_AO = 0.45  # occlusion on steel: URP scales reflections by it, and a held gun is seen at grazing angles, where they peak
 
 
 def blue_guns():
@@ -44,11 +46,15 @@ def blue_guns():
             if not os.path.exists(arm):
                 continue
             c = np.asarray(Image.open(os.path.join(tex, diff)).convert("RGB"), np.float32) / 255
-            metal = np.asarray(Image.open(arm).convert("RGB"), np.float32)[..., 2:3] / 255
+            a = np.asarray(Image.open(arm).convert("RGB"), np.float32) / 255
+            metal = a[..., 2:3]
             c *= 1 - metal * (1 - np.array(BLUING, np.float32))
-            name = diff.split("_diff_")[0] + "_blued.png"
-            Image.fromarray((c * 255 + 0.5).astype(np.uint8)).save(os.path.join(out, name))
-            done.append(name)
+            a[..., 0:1] *= 1 - metal * (1 - METAL_AO)  # glTF packing: R occlusion, G roughness, B metal
+            a[..., 1:2] += metal * np.maximum(METAL_ROUGH - a[..., 1:2], 0)
+            stem = diff.split("_diff_")[0]
+            for name, img in ((stem + "_blued.png", c), (stem + "_arm_blued.png", a)):  # "_arm_" makes the import linear
+                Image.fromarray((img * 255 + 0.5).astype(np.uint8)).save(os.path.join(out, name))
+                done.append(name)
     assert done, "no gun textures found"
     return done
 

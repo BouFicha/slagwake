@@ -41,7 +41,7 @@ PISTOL = {
     "file": "service_pistol/service_pistol_2k.gltf",
     "sight": Vector((-0.030, 0.0, 0.082)),
     "muzzle": Vector((0.174, 0.0, 0.060)),
-    "grip_r": Vector((-0.020, 0.0, 0.014)),
+    "grip_r": Vector((-0.020, 0.0, -0.006)),   # low on the grip: the slide clears the hand in the sight picture
     "keep": ("pistol_a", "slide_a", "hammer_a", "trigger_a"),
     "sides": "R",       # one hand: a two-handed grip puts both sleeves across the sight line
     "upper_keep": 0.1,
@@ -171,6 +171,38 @@ def build_arms(rig, body, sleeve, glove, name, upper_keep=0.45, sides="LR"):
     return baked
 
 
+def skinned_rig(rig, arms, name):
+    """A copy of the rig whose rest pose is the current pose, skinning the baked arms. Untouched, the arms look exactly
+    as baked; Unity moves the right arm's bones to work the bolt and load the rifle."""
+    new = rig.copy()
+    new.data = rig.data.copy()
+    new.name = name
+    bpy.context.scene.collection.objects.link(new)
+    posed = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}  # armature space, constraints included
+    new.animation_data_clear()
+    bpy.ops.object.select_all(action="DESELECT")
+    new.select_set(True)
+    bpy.context.view_layer.objects.active = new
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in sorted(new.data.edit_bones, key=lambda b: len(b.parent_recursive)):  # parents first
+        eb.matrix = posed[eb.name]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for pb in new.pose.bones:
+        for c in list(pb.constraints):
+            pb.constraints.remove(c)
+        pb.location = (0, 0, 0)
+        pb.rotation_quaternion = (1, 0, 0, 0)
+        pb.rotation_euler = (0, 0, 0)
+        pb.scale = (1, 1, 1)
+    world = arms.matrix_world.copy()
+    arms.parent = new
+    arms.matrix_world = world
+    mod = arms.modifiers.new("Armature", "ARMATURE")
+    mod.object = new
+    bpy.context.view_layer.update()
+    return new
+
+
 def main():
     bc.reset()
     rig, body = bc.load_mannequin(UAL)
@@ -221,13 +253,18 @@ def main():
                 Vector((1.2, -0.45, -0.15)), Vector((0, 0, 1)))
             bc.preview(os.path.join(PREVIEW, f"{label}_side.png"), side, lens=35)
 
+        skin = skinned_rig(rig, arms, f"{label}_rig")
+        before = [v.co.copy() for v in arms.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices[:50]]
+        assert all((a - b).length < 1e-4 for a, b in zip(before, (v.co for v in arms.data.vertices))), "rest pose moved the arms"
         inv = weapon_m.inverted()  # into the weapon's own frame
-        for o in (arms, eye_e, muzzle):
+        for o in (skin, eye_e, muzzle):
             o.matrix_world = inv @ o.matrix_world
-        bc.export_glb([arms, eye_e, muzzle], os.path.join(OUT, f"{label}_arms.glb"))
-        print(f"arms {label}: {len(arms.data.polygons)} faces")
-        for o in objs + [arms, eye_e, muzzle]:
+        bc.export_glb([skin, arms, eye_e, muzzle], os.path.join(OUT, f"{label}_arms.glb"))
+        print(f"arms {label}: {len(arms.data.polygons)} faces, {len(skin.data.bones)} bones")
+        rig_data = skin.data
+        for o in objs + [arms, eye_e, muzzle, skin]:
             bpy.data.objects.remove(o)
+        bpy.data.armatures.remove(rig_data)
 
 
 main()

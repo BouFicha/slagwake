@@ -39,6 +39,32 @@ namespace Slagwake.Editor
             return path;
         }
 
+        /// <summary>Edit mode doesn't re-skin between our pose changes and a render: stand baked copies of the skinned
+        /// meshes in for the shot. Returns the stand-ins; pass them to Unbake afterwards.</summary>
+        static System.Collections.Generic.List<GameObject> BakeSkins(GameObject root)
+        {
+            var made = new System.Collections.Generic.List<GameObject>();
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!smr.enabled) continue;
+                var mesh = new Mesh();
+                smr.BakeMesh(mesh, true);
+                var go = new GameObject("baked_" + smr.name) { layer = smr.gameObject.layer };
+                go.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
+                smr.enabled = false;
+                made.Add(go);
+            }
+            return made;
+        }
+
+        static void Unbake(GameObject root, System.Collections.Generic.List<GameObject> made)
+        {
+            foreach (var go in made) Object.DestroyImmediate(go);
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.enabled = true;
+        }
+
         static Camera StudioCamera(Vector3 pos, Vector3 target, float fov = 40f)
         {
             var cam = new GameObject("ShotCamera").AddComponent<Camera>();
@@ -174,15 +200,51 @@ namespace Slagwake.Editor
             player.transform.position = Vector3.zero;
             var cam = player.transform.Find("CameraPivot/PlayerCamera").GetComponent<Camera>();
             var weapons = player.GetComponentsInChildren<HitscanWeapon>(true);
+            Render(cam, "fp_warmup", 320, 180); // the first render after loading comes out with unready materials
             foreach (var w in weapons)
             {
                 foreach (var o in weapons) o.gameObject.SetActive(o == w);
+                var rig = w.GetComponent<WeaponRig>();
+                if (rig) rig.Apply(WeaponMoves.Rest);
                 w.transform.localPosition = w.hipPosition;
                 w.transform.localRotation = Quaternion.Euler(w.hipEuler);
                 log.AppendLine("shot " + Render(cam, $"fp_{w.name.ToLower()}_hip"));
                 w.transform.localPosition = w.aimPosition;
                 w.transform.localRotation = Quaternion.Euler(w.aimEuler);
                 log.AppendLine("shot " + Render(cam, $"fp_{w.name.ToLower()}_aim"));
+
+                // the moves, frozen at their telling moments (hand on the knob, clip in, magazine out...), in first
+                // person and from the side of the action
+                if (!rig) continue;
+                var focus = BuildKit.FindDeep(w.transform, "EjectPort");
+                var moves = w.Data.action == WeaponAction.Bolt
+                    ? new[] { ("rest", WeaponMoves.Rest), ("reach", WeaponMoves.BoltCycle(0.1f)), ("bolt_up", WeaponMoves.BoltCycle(0.25f)),
+                        ("bolt_back", WeaponMoves.BoltCycle(0.45f)), ("pouch", WeaponMoves.RifleReload(0.37f)),
+                        ("clip_in", WeaponMoves.RifleReload(0.46f)), ("push", WeaponMoves.RifleReload(0.58f)) }
+                    : new[] { ("rest", WeaponMoves.Rest), ("mag_out", WeaponMoves.PistolReload(0.3f)), ("mag_in", WeaponMoves.PistolReload(0.5f)),
+                        ("slide_back", new WeaponMoves.Pose { Slide = 1f }) };
+                foreach (var (label, pose) in moves)
+                {
+                    w.transform.localPosition = w.hipPosition + pose.Position;
+                    w.transform.localRotation = Quaternion.Euler(pose.Euler) * Quaternion.Euler(w.hipEuler);
+                    rig.Apply(pose);
+                    var baked = BakeSkins(w.gameObject);
+                    log.AppendLine("shot " + Render(cam, $"fp_{w.name.ToLower()}_{label}"));
+                    foreach (var n in new[] { "DEF-upper_arm.R", "DEF-forearm.R", "DEF-hand.R", "HandOnBolt", "HandAtPouch", "HandOnClip", "EjectPort" })
+                    {
+                        var t = BuildKit.FindDeep(w.transform, n);
+                        if (t) log.AppendLine($"  {label} {n} {cam.transform.InverseTransformPoint(t.position):F3}");
+                    }
+                    if (focus)
+                    {
+                        var side = StudioCamera(focus.position + cam.transform.TransformVector(new Vector3(0.3f, 0.12f, -0.05f)), focus.position, 40f);
+                        side.cullingMask = 1 << Layers.Viewmodel;
+                        log.AppendLine("shot " + Render(side, $"fp_{w.name.ToLower()}_{label}_side", 800, 560));
+                        Object.DestroyImmediate(side.gameObject);
+                    }
+                    Unbake(w.gameObject, baked);
+                }
+                rig.Apply(WeaponMoves.Rest);
             }
         }
     }
