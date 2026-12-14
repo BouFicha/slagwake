@@ -193,6 +193,29 @@ namespace Slagwake.Editor
             Object.DestroyImmediate(Object.FindAnyObjectByType<Camera>().gameObject);
             log.AppendLine("shot " + Render(StudioCamera(new Vector3(-0.4f, 1.65f, -1.6f), new Vector3(-0.1f, 1.45f, 0f), 30f), "soldier_face"));
 
+            // ragdolls: three soldiers shot in the chest from the camera side, then 2.5 s of physics
+            Studio();
+            var dead = new System.Collections.Generic.List<GameObject>();
+            for (var i = 0; i < 3; i++)
+            {
+                var s = (GameObject)PrefabUtility.InstantiatePrefab(soldier);
+                s.transform.SetPositionAndRotation(new Vector3((i - 1) * 1.8f, 0f, 0f), Quaternion.Euler(0f, 140f + i * 40f, 0f));
+                clips[i == 1 ? "Walk_Loop" : "Idle_Loop"].SampleAnimation(s.transform.Find("Model").gameObject, 0.3f);
+                var rag = s.GetComponent<Ragdoll>();
+                foreach (var col in s.GetComponentsInChildren<Collider>())
+                    if (!rag.Owns(col)) col.enabled = false; // as SoldierAI does when he dies
+                var chest = s.GetComponentsInChildren<Transform>().First(t => t.name == "DEF-spine.003").position;
+                rag.GoLimp(chest, Vector3.forward * 30f, Vector3.zero);
+                dead.Add(s);
+            }
+            var simulation = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            Physics.SyncTransforms();
+            for (var t = 0; t < 150; t++) Physics.Simulate(1f / 60f);
+            Physics.simulationMode = simulation;
+            foreach (var s in dead) BakeSkins(s);
+            log.AppendLine("shot " + Render(StudioCamera(new Vector3(0.6f, 2.4f, -4.2f), new Vector3(0f, 0.2f, 0.6f), 42f), "soldier_ragdoll"));
+
             // first-person: rifle hip and aim, pistol hip and aim
             Studio();
             var playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ContentBuilder.PrefabDir}/Player.prefab");

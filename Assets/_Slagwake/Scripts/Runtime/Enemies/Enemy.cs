@@ -35,9 +35,12 @@ namespace Slagwake
         void OnEnable() => Health.ResetHealth();
 
         public bool Dead => Health.Pool.Dead;
+        /// <summary>The shot (or blast) that killed him: where his body is pushed when it falls.</summary>
+        public Hit LastHit { get; private set; }
 
         void OnDied(Hit hit)
         {
+            LastHit = hit;
             if (data.deathFx) FxPool.Spawn(data.deathFx, transform.position, Quaternion.LookRotation(-hit.Direction));
             if (data.deathClip) AudioSource.PlayClipAtPoint(data.deathClip, transform.position);
             Died?.Invoke(this);

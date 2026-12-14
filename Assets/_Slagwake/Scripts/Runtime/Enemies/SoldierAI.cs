@@ -38,6 +38,7 @@ namespace Slagwake
         Enemy enemy;
         SoldierBrain brain;
         Collider[] colliders;
+        Ragdoll ragdoll;
         Vector3 lastKnown;
         bool alerted, hasLastKnown;
         int patrolIndex;
@@ -50,7 +51,9 @@ namespace Slagwake
         {
             agent = GetComponent<NavMeshAgent>();
             enemy = GetComponent<Enemy>();
-            colliders = GetComponentsInChildren<Collider>(true);
+            ragdoll = GetComponent<Ragdoll>();
+            // his own hit colliders; the ragdoll's limbs sleep until he dies
+            colliders = System.Array.FindAll(GetComponentsInChildren<Collider>(true), c => !ragdoll || !ragdoll.Owns(c));
             agent.updateRotation = false;
             enemy.Health.Damaged += OnDamaged;
             enemy.Died += OnDied;
@@ -65,6 +68,7 @@ namespace Slagwake
             alerted = startAlerted;
             All.Add(this);
             Noise.Heard += OnNoise;
+            if (ragdoll) ragdoll.Restore();
             foreach (var c in colliders) c.enabled = true;
             if (agent.isOnNavMesh) agent.isStopped = false;
             if (animator) animator.SetBool(DeadId, false);
@@ -100,10 +104,19 @@ namespace Slagwake
         void OnDied(Enemy _)
         {
             brain.Die();
+            var velocity = agent.enabled ? agent.velocity : Vector3.zero;
             if (agent.isOnNavMesh) agent.isStopped = true;
             agent.enabled = false;
             foreach (var c in colliders) c.enabled = false;
             if (animator) animator.SetBool(DeadId, true);
+            if (ragdoll)
+            {
+                // the body drops from the pose he was in, pushed by the shot: harder for heavier rounds
+                var hit = enemy.LastHit;
+                var push = Mathf.Min(18f + hit.Damage * 0.25f, 60f);
+                var dir = hit.Direction.sqrMagnitude > 0.01f ? hit.Direction.normalized : -transform.forward;
+                ragdoll.GoLimp(hit.Point.sqrMagnitude > 0f ? hit.Point : transform.position + Vector3.up, dir * push, velocity);
+            }
             All.Remove(this);
         }
 
