@@ -69,10 +69,11 @@ namespace Slagwake
             BuildCompass();
             if (!vignetteTexture) vignetteTexture = MakeVignette(128);
             vignette.style.backgroundImage = vignetteTexture;
-            if (!scopeTexture) scopeTexture = MakeScope(1024);
+            // a 3:1 sheet scaled to cover: its height fits the screen, so the lens stays round and whole on any
+            // aspect up to 3:1, and the black around it reaches the edges (a background colour would fill the lens too)
+            if (!scopeTexture) scopeTexture = MakeScope(2400, 800);
             scope.style.backgroundImage = scopeTexture;
-            scope.style.backgroundColor = Color.black;
-            scope.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+            scope.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
         }
 
         void OnDisable()
@@ -313,16 +314,17 @@ namespace Slagwake
         }
 
         /// <summary>A period telescopic sight: round field of view, thin crosshair and a pointed post from below.</summary>
-        static Texture2D MakeScope(int size)
+        static Texture2D MakeScope(int width, int size)
         {
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[size * size];
+            var tex = new Texture2D(width, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[width * size];
+            var cx = width * 0.5f;
             var c = size * 0.5f;
             var radius = size * 0.47f;
             for (var y = 0; y < size; y++)
-            for (var x = 0; x < size; x++)
+            for (var x = 0; x < width; x++)
             {
-                float dx = x + 0.5f - c, dy = y + 0.5f - c;
+                float dx = x + 0.5f - cx, dy = y + 0.5f - c;
                 var r = Mathf.Sqrt(dx * dx + dy * dy);
                 var outside = Mathf.Clamp01((r - radius + 3f) / 6f);                 // soft lens edge
                 var shade = Mathf.Clamp01((r - radius * 0.7f) / (radius * 0.3f)) * 0.55f; // dark ring inside the lens
@@ -333,7 +335,7 @@ namespace Slagwake
                 if (ax < 1.2f && dy > size * 0.035f) line = 1f;                       // upper vertical hair
                 if (dy < 0f && ax < Mathf.Lerp(1f, size * 0.012f, Mathf.Clamp01(-dy / (size * 0.1f)))) line = 1f; // post
                 var a = Mathf.Max(outside, Mathf.Max(line, shade * shade));
-                px[y * size + x] = new Color32(0, 0, 0, (byte)(Mathf.Clamp01(a) * 255));
+                px[y * width + x] = new Color32(0, 0, 0, (byte)(Mathf.Clamp01(a) * 255));
             }
             tex.SetPixels32(px);
             tex.Apply(false, true);

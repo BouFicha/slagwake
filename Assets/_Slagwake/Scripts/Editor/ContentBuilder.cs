@@ -62,19 +62,25 @@ namespace Slagwake.Editor
                     aimFovScale = 0.82f, recoilPitch = 2.6f, recoilYaw = 0.8f, viewKick = 0.04f, fireTrauma = 0.08f,
                 };
             });
-            foreach (var (w, fire, cycle) in new[] { (rifle, audio.RifleShot, audio.RifleBolt), (pistol, audio.PistolShot, (AudioClip)null) })
+            foreach (var w in new[] { rifle, pistol })
             {
                 w.tracer = fx.Tracer;
                 w.impactFx = fx.Impact;
                 w.enemyImpactFx = fx.Flesh;
-                w.fireClip = fire;
-                w.cycleClip = cycle;
-                w.reloadClip = audio.Reload;
                 w.emptyClip = audio.Empty;
                 w.hitClip = null;
                 w.killClip = null;
-                EditorUtility.SetDirty(w);
             }
+            rifle.action = WeaponAction.Bolt;
+            rifle.fireClip = audio.RifleShot;
+            (rifle.boltOpenClip, rifle.boltCloseClip, rifle.loadClip, rifle.unloadClip, rifle.releaseClip) =
+                (audio.BoltOpen, audio.BoltClose, audio.ClipLoad, null, null);
+            pistol.action = WeaponAction.Slide;
+            pistol.fireClip = audio.PistolShot;
+            (pistol.boltOpenClip, pistol.boltCloseClip, pistol.loadClip, pistol.unloadClip, pistol.releaseClip) =
+                (null, null, audio.MagIn, audio.MagOut, audio.SlideRelease);
+            EditorUtility.SetDirty(rifle);
+            EditorUtility.SetDirty(pistol);
             var soldierData = CreateIfMissing<SoldierData>($"{DataDir}/AshLegionRifleman.asset", d =>
             {
                 d.displayName = "Ash Legion rifleman";
@@ -304,12 +310,19 @@ namespace Slagwake.Editor
             vmData.renderShadows = false;
             camData.cameraStack.Add(vmCam);
 
+            // spent cases fly as world objects (outside the viewmodel layer), so they land where they look like they land
+            var brass = Plain("Brass", new Color(0.8f, 0.6f, 0.3f), 0.72f, 1f);
+            var rifleShells = Shells("RifleShells", go.transform, CaseMesh("RifleCase", 0.0062f, 0.0046f, 0.054f), brass, audio.Tinks);
+            var pistolShells = Shells("PistolShells", go.transform, CaseMesh("PistolCase", 0.0049f, 0.0047f, 0.019f), brass, audio.Tinks);
+
             var holderGo = Child("Weapons", camGo.transform);
             var motion = holderGo.AddComponent<ViewmodelMotion>();
             var rifleW = BuildViewmodel(holderGo.transform, "Rifle", rifle, fx, "bolt_action_rifle_7_62", "Arms/rifle_arms.glb",
-                hide: new[] { "_bullet" }, keep: null, hipOffset: new Vector3(0.115f, -0.12f, 0.1f));
+                hide: new[] { "_bullet", "_bolt_b" }, keep: null, hipOffset: new Vector3(0.11f, -0.12f, 0.18f),
+                rifleShells, vmCam, (w, model, arms) => RigRifle(w, model, arms, brass));
             var pistolW = BuildViewmodel(holderGo.transform, "Pistol", pistol, fx, "service_pistol", "Arms/pistol_arms.glb",
-                hide: null, keep: new[] { "pistol_a", "slide_a", "hammer_a", "trigger_a" }, hipOffset: new Vector3(0.1f, -0.1f, 0.12f));
+                hide: null, keep: new[] { "pistol_a", "slide_a", "hammer_a", "trigger_a", "magazine_loaded" },
+                hipOffset: new Vector3(0.09f, -0.07f, -0.12f), pistolShells, vmCam, RigPistol);
             var holder = holderGo.AddComponent<WeaponHolder>();
             SetArray(holder, "weapons", new Object[] { rifleW, pistolW });
             Set(holder, "cameraRig", rig);
@@ -345,7 +358,8 @@ namespace Slagwake.Editor
         }
 
         static HitscanWeapon BuildViewmodel(Transform holder, string name, WeaponData data, Fx fx, string modelId,
-            string armsPath, string[] hide, string[] keep, Vector3 hipOffset)
+            string armsPath, string[] hide, string[] keep, Vector3 hipOffset, ShellEjector shells, Camera viewCam,
+            System.Action<HitscanWeapon, GameObject, GameObject> rig)
         {
             var root = Child(name, holder);
             var model = (GameObject)PrefabUtility.InstantiatePrefab(Model(modelId), root.transform);
@@ -391,17 +405,229 @@ namespace Slagwake.Editor
             w.aimEuler = aimRot.eulerAngles;
             w.hipPosition = aimPos + hipOffset;
             w.hipEuler = (Quaternion.Euler(1.5f, -3f, -2f) * aimRot).eulerAngles;
-            var open = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.EndsWith("_bolt_b"));
-            var closed = model.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name.EndsWith("_bolt_a"));
-            if (open && closed)
-            {
-                Set(w, "boltOpen", open.gameObject);
-                Set(w, "boltClosed", closed.gameObject);
-                open.gameObject.SetActive(false);
-            }
+            Set(w, "shells", shells);
+            Set(w, "viewCamera", viewCam);
+            // the arms are skinned now: the hand moves, so their bounds must follow the bones
+            foreach (var smr in arms.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = true;
             root.transform.localPosition = w.hipPosition;
             root.transform.localRotation = Quaternion.Euler(w.hipEuler);
+            // rigging moves the gun's parts under new pivots, which a linked model instance doesn't allow
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            rig(w, model, arms);
             return w;
+        }
+
+        // ---------------------------------------------------------------- moving parts
+
+        static Vector3[] WorldVerts(Transform t) => t.GetComponentsInChildren<MeshFilter>(true)
+            .SelectMany(f => f.sharedMesh.vertices.Select(v => f.transform.TransformPoint(v))).ToArray();
+
+        static Vector3 Mean(System.Collections.Generic.IEnumerable<Vector3> pts)
+        {
+            var sum = Vector3.zero;
+            var n = 0;
+            foreach (var p in pts) { sum += p; n++; }
+            return sum / Mathf.Max(1, n);
+        }
+
+        static Transform Part(GameObject model, string suffix) =>
+            model.GetComponentsInChildren<Transform>(true).First(t => t.name.EndsWith(suffix));
+
+        static Transform Spot(string name, Transform parent, Vector3 pos, Quaternion rot)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.SetPositionAndRotation(pos, rot);
+            return t;
+        }
+
+        /// <summary>
+        /// The rifle: the bolt turns about its own axis and slides along it, the right hand works it on IK, a stripper
+        /// clip of five rounds goes in above the open action, and the case leaves the port as the bolt comes back.
+        /// </summary>
+        static void RigRifle(HitscanWeapon w, GameObject model, GameObject arms, Material brass)
+        {
+            var root = w.transform;
+            var rig = w.gameObject.AddComponent<WeaponRig>();
+            var muzzle = FindDeep(arms.transform, "Muzzle");
+            var bolt = Part(model, "_bolt_a");
+            var up = model.transform.up;
+            var axis = bolt.TransformDirection(Vector3.right); // the bolt node sits on its own axis, along the rifle
+            if (Vector3.Dot(axis, muzzle.position - bolt.position) < 0f) axis = -axis;
+            var right = Vector3.Cross(up, axis).normalized;
+            Vector3 Off(Vector3 p)
+            {
+                var d = p - bolt.position;
+                return d - axis * Vector3.Dot(d, axis);
+            }
+            var pts = WorldVerts(bolt);
+            var knob = Mean(pts.OrderByDescending(p => Off(p).sqrMagnitude).Take(24));
+            var front = pts.Max(p => Vector3.Dot(p - bolt.position, axis));
+
+            var pivot = new GameObject("BoltPivot").transform;
+            pivot.SetParent(bolt.parent, false);
+            pivot.position = bolt.position;
+            bolt.SetParent(pivot, true);
+            const float lift = 80f, travel = 0.075f;
+            var shaft = Off(knob);
+            var sign = Vector3.Dot(Quaternion.AngleAxis(lift, axis) * shaft, up) >= Vector3.Dot(Quaternion.AngleAxis(-lift, axis) * shaft, up) ? 1f : -1f;
+            Set(rig, "boltPivot", pivot);
+            Set(rig, "boltAxis", pivot.parent.InverseTransformDirection(axis).normalized);
+            Set(rig, "boltLiftDegrees", lift * sign);
+            Set(rig, "boltTravel", travel);
+
+            // the case comes out of the chamber just ahead of the open bolt face, up and to the right
+            var face = bolt.position + axis * (front - travel);
+            Set(w, "ejectPort", Spot("EjectPort", root, face + axis * 0.03f + right * 0.01f + up * 0.012f,
+                Quaternion.LookRotation((right + up * 0.9f - axis * 0.25f).normalized, up)));
+
+            // the hand: a closed fist turned as little as possible so the thing it holds runs through it
+            var upper = FindDeep(arms.transform, "DEF-upper_arm.R");
+            var fore = FindDeep(arms.transform, "DEF-forearm.R");
+            var hand = FindDeep(arms.transform, "DEF-hand.R");
+            Set(rig, "upperArm", upper);
+            Set(rig, "foreArm", fore);
+            Set(rig, "hand", hand);
+            var fist = Mean(new[] { "f_index", "f_middle", "f_ring", "f_pinky" }
+                .SelectMany(f => new[] { $"DEF-{f}.01.R", $"DEF-{f}.02.R" }).Select(n => FindDeep(arms.transform, n).position));
+            var shoulder = upper.position;
+            var palm = fist - hand.position;
+            Transform Grasp(string name, Transform parent, Vector3 at)
+            {
+                // the fist closes on the point with the wrist back toward the shoulder (a bent arm, the elbow low),
+                // the hand turned as little as possible from how it holds the grip
+                var toward = (at - shoulder).normalized;
+                var turn = Quaternion.FromToRotation(palm.normalized, toward);
+                return Spot(name, parent, at - toward * palm.magnitude, turn * hand.rotation);
+            }
+            Set(rig, "boltSpot", Grasp("HandOnBolt", pivot, knob));
+            var holder = root.parent;
+            Set(rig, "pouchSpot", Spot("HandAtPouch", root, hand.position + holder.TransformVector(new Vector3(0.05f, -0.24f, -0.1f)),
+                Quaternion.AngleAxis(-50f, holder.forward) * hand.rotation));
+
+            // five rounds stacked in a clip, standing in the charger guide over the open action
+            var bullet = Part(model, "_bullet_54mm");
+            var rim = face + axis * 0.004f;
+            var lowest = rim + axis * 0.0385f + up * 0.024f;
+            const float pitch = 0.0122f;
+            var clip = Spot("StripperClip", root, lowest + up * (pitch * 2f), bullet.rotation);
+            var rounds = Spot("Rounds", clip, clip.position, clip.rotation);
+            for (var i = 0; i < 5; i++)
+            {
+                var b = Object.Instantiate(bullet.gameObject, rounds);
+                b.name = $"Round{i}";
+                b.SetActive(true);
+                b.transform.SetPositionAndRotation(lowest + up * (pitch * i) + right * (i % 2 == 0 ? 0.0015f : -0.0015f), bullet.rotation);
+                foreach (var r in b.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = brass;
+            }
+            var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(strip.GetComponent<Collider>());
+            strip.name = "Strip";
+            strip.transform.SetParent(clip, false);
+            strip.transform.SetPositionAndRotation(rim - axis * 0.0015f + up * (pitch * 2f), Quaternion.LookRotation(axis, up));
+            strip.transform.localScale = new Vector3(0.013f, 0.066f, 0.0025f);
+            strip.GetComponent<Renderer>().sharedMaterial = Plain("ClipSteel", new Color(0.18f, 0.18f, 0.19f), 0.45f, 0.9f);
+            Set(rig, "clip", clip);
+            Set(rig, "rounds", rounds);
+            Set(rig, "roundsTravel", clip.InverseTransformVector(-up * 0.085f));
+            Set(rig, "clipSpot", Grasp("HandOnClip", rounds, lowest + up * (pitch * 4f + 0.03f)));
+        }
+
+        /// <summary>The pistol: the slide kicks back with each shot and the magazine drops out and goes home on a reload.</summary>
+        static void RigPistol(HitscanWeapon w, GameObject model, GameObject arms)
+        {
+            var root = w.transform;
+            var rig = w.gameObject.AddComponent<WeaponRig>();
+            var muzzle = FindDeep(arms.transform, "Muzzle");
+            var slide = Part(model, "_slide_a");
+            var up = model.transform.up;
+            var fwd = muzzle.position - slide.position;
+            fwd = (fwd - up * Vector3.Dot(fwd, up)).normalized;
+            var right = Vector3.Cross(up, fwd).normalized;
+            Set(rig, "slide", slide);
+            Set(rig, "slideBack", slide.parent.InverseTransformVector(-fwd * 0.03f));
+
+            // the fetched model lays the magazine out beside the gun: seat it in the grip
+            var mag = Part(model, "_magazine_loaded");
+            mag.localPosition = Part(model, "_pistol_a").localPosition;
+            var pts = WorldVerts(mag);
+            var top = Mean(pts.OrderByDescending(p => Vector3.Dot(p, up)).Take(40));
+            var bottom = Mean(pts.OrderBy(p => Vector3.Dot(p, up)).Take(40));
+            Set(rig, "magazine", mag);
+            Set(rig, "magazineOut", mag.parent.InverseTransformVector((bottom - top).normalized * 0.2f));
+            Set(w, "ejectPort", Spot("EjectPort", root, slide.position + right * 0.012f + up * 0.008f,
+                Quaternion.LookRotation((right + up * 0.8f - fwd * 0.3f).normalized, up)));
+        }
+
+        static Mesh CaseMesh(string name, float r0, float r1, float length)
+        {
+            var m = Geo.Cylinder(r0, r1, length, 1f, 10);
+            m.vertices = m.vertices.Select(v => v - Vector3.up * (length * 0.5f)).ToArray(); // spin about its middle
+            m.RecalculateBounds();
+            m.name = name;
+            return Geo.Save(m, $"{Generated}/Meshes/{name}.asset");
+        }
+
+        /// <summary>A world-space mesh particle system for spent cases: they bounce off the world and tink.</summary>
+        static ShellEjector Shells(string name, Transform parent, Mesh mesh, Material mat, AudioClip[] tinks)
+        {
+            var go = Child(name, parent);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 1f;
+            main.startLifetime = 6f;
+            main.startSpeed = 0f;
+            main.startSize = 1f;
+            main.startRotation3D = true;
+            main.gravityModifier = 1f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 30;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var col = ps.collision;
+            col.enabled = true;
+            col.type = ParticleSystemCollisionType.World;
+            col.mode = ParticleSystemCollisionMode.Collision3D;
+            col.quality = ParticleSystemCollisionQuality.High;
+            col.dampen = 0.45f;
+            col.bounce = 0.35f;
+            col.lifetimeLoss = 0f;
+            col.radiusScale = 0.012f;
+            col.collidesWith = ~((1 << Layers.Player) | (1 << Layers.Viewmodel) | (1 << Layers.Projectile) | (1 << Layers.Enemy));
+            col.sendCollisionMessages = true;
+            // spin while flying, settle when slow
+            var spin = ps.rotationBySpeed;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = new ParticleSystem.MinMaxCurve(16f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            spin.y = new ParticleSystem.MinMaxCurve(7f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            spin.z = new ParticleSystem.MinMaxCurve(22f, AnimationCurve.Linear(0f, 0f, 1f, 1f));
+            spin.range = new Vector2(0f, 3f);
+            var sol = ps.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.92f, 1f), new Keyframe(1f, 0f)));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh;
+            r.mesh = mesh;
+            r.sharedMaterial = mat;
+            r.alignment = ParticleSystemRenderSpace.World;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var tink = Child("Tink", go.transform);
+            var src = tink.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.spatialBlend = 1f;
+            src.minDistance = 1f;
+            src.maxDistance = 20f;
+            src.volume = 0.45f;
+            var e = go.AddComponent<ShellEjector>();
+            Set(e, "source", src);
+            SetArray(e, "tinks", tinks.Cast<Object>().ToArray());
+            return e;
         }
 
         // ---------------------------------------------------------------- soldier

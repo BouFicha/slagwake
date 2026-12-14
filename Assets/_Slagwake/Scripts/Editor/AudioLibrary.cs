@@ -10,19 +10,23 @@ namespace Slagwake.Editor
     {
         const string Dir = BuildKit.Root + "/Audio";
 
-        public AudioClip RifleShot, RifleBolt, PistolShot, CarbineShot, Reload, Empty, Land, Hurt, RadioClick, Explosion,
-            WindLoop, FactoryLoop, MenuMusic, UseClick;
-        public AudioClip[] Steps;
+        public AudioClip RifleShot, BoltOpen, BoltClose, ClipLoad, PistolShot, MagOut, MagIn, SlideRelease, CarbineShot,
+            Empty, Land, Hurt, RadioClick, Explosion, WindLoop, FactoryLoop, MenuMusic, UseClick;
+        public AudioClip[] Steps, Tinks;
 
         static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>($"{Dir}/{name}.wav");
 
         public static AudioLibrary Load() => new AudioLibrary
         {
             RifleShot = Clip("rifle_shot"),
-            RifleBolt = Clip("rifle_bolt"),
+            BoltOpen = Clip("bolt_open"),
+            BoltClose = Clip("bolt_close"),
+            ClipLoad = Clip("clip_load"),
             PistolShot = Clip("pistol_shot"),
+            MagOut = Clip("mag_out"),
+            MagIn = Clip("mag_in"),
+            SlideRelease = Clip("slide_release"),
             CarbineShot = Clip("carbine_shot"),
-            Reload = Clip("reload"),
             Empty = Clip("dry_fire"),
             Land = Clip("land"),
             Hurt = Clip("hurt"),
@@ -32,9 +36,12 @@ namespace Slagwake.Editor
             FactoryLoop = Clip("factory_loop"),
             MenuMusic = Clip("menu_music"),
             UseClick = Clip("use_click"),
-            Steps = Directory.Exists(Dir)
-                ? Directory.GetFiles(Dir, "step_*.wav").Select(f => AssetDatabase.LoadAssetAtPath<AudioClip>(f.Replace('\\', '/'))).Where(c => c).ToArray()
-                : new AudioClip[0],
+            Steps = Many("step_"),
+            Tinks = Many("shell_"),
         };
+
+        static AudioClip[] Many(string prefix) => Directory.Exists(Dir)
+            ? Directory.GetFiles(Dir, prefix + "*.wav").Select(f => AssetDatabase.LoadAssetAtPath<AudioClip>(f.Replace('\\', '/'))).Where(c => c).ToArray()
+            : new AudioClip[0];
     }
 }

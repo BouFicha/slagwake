@@ -381,6 +381,14 @@ namespace Slagwake.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        public static void Set(Object target, string field, Vector3 value)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field) ?? throw new System.ArgumentException($"{target.GetType().Name} has no field '{field}'");
+            p.vector3Value = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         public static void SetArray(Object target, string field, Object[] values)
         {
             var so = new SerializedObject(target);

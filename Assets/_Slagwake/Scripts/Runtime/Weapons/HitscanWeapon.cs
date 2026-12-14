@@ -25,12 +25,16 @@ namespace Slagwake
         public Vector3 aimPosition;
         public Vector3 aimEuler;
 
-        [Header("Bolt action: shown while the bolt is back")]
-        [SerializeField] GameObject boltOpen;
-        [SerializeField] GameObject boltClosed;
+        [Header("Moving parts, the working hand and spent cases (all optional)")]
+        [SerializeField] WeaponRig rig;
+        [SerializeField] ShellEjector shells;
+        [SerializeField] Transform ejectPort;
+        [SerializeField] Camera viewCamera;
 
         public WeaponData Data => data;
         public WeaponState State { get; private set; }
+        /// <summary>This frame's move (bolt cycle, reload, slide kick): the holder adds its offset to the gun.</summary>
+        public WeaponMoves.Pose Pose { get; private set; }
         public event Action Fired;
         /// <summary>A shot that dealt damage. The HUD shows a hit marker, or a kill marker when Killed.</summary>
         public event Action<HitResult> HitConfirmed;
@@ -39,8 +43,8 @@ namespace Slagwake
         CameraRig cameraRig;
         ViewmodelMotion motion;
         Renderer[] renderers;
-        float muzzleLightLeft;
-        bool visible = true;
+        float muzzleLightLeft, cyclePrev = 1f, reloadPrev = 1f, sinceShot = 10f;
+        bool visible = true, chamberSpent;
 
         void Awake()
         {
@@ -85,13 +89,9 @@ namespace Slagwake
                     break;
             }
 
-            if (boltOpen)
-            {
-                // the bolt is back for the middle of the cycle after each shot
-                var open = State.Cycling && !State.Reloading;
-                boltOpen.SetActive(open);
-                if (boltClosed) boltClosed.SetActive(!open);
-            }
+            sinceShot += dt;
+            Pose = data.action == WeaponAction.Bolt ? BoltMoves() : SlideMoves();
+            if (rig) rig.Apply(Pose);
             if (muzzleLight && muzzleLightLeft > 0f)
             {
                 muzzleLightLeft -= Time.unscaledDeltaTime;
@@ -151,19 +151,60 @@ namespace Slagwake
             cameraRig.AddTrauma(t.fireTrauma);
             if (motion) motion.Kick(t.viewKick);
             Play(data.fireClip, Random.Range(0.96f, 1.04f));
-            if (data.cycleClip) Invoke(nameof(PlayCycle), Mathf.Min(0.35f, t.fireInterval * 0.4f));
+            cyclePrev = 0f;
+            sinceShot = 0f;
+            chamberSpent = data.action == WeaponAction.Bolt;
+            if (data.action == WeaponAction.Slide) Eject(); // the slide throws the case with the shot
             Fired?.Invoke();
         }
 
-        void PlayCycle()
+        void OnReloadStarted() => reloadPrev = 0f;
+
+        /// <summary>Rifle: the reload wins over the bolt cycle (emptying the clip goes straight into loading).</summary>
+        WeaponMoves.Pose BoltMoves()
         {
-            if (!State.Reloading) Play(data.cycleClip, 1f);
+            if (State.Reloading)
+            {
+                var r = State.Reload01;
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.LoadOpenAt)) Play(data.boltOpenClip, 1f);
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.LoadEjectAt) && chamberSpent) Eject();
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.LoadClipAt)) Play(data.loadClip, 1f);
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.LoadCloseAt)) Play(data.boltCloseClip, 1f);
+                reloadPrev = r;
+                cyclePrev = 1f;
+                return WeaponMoves.RifleReload(r);
+            }
+            if (!State.Cycling || cyclePrev >= 1f) return WeaponMoves.Rest;
+            var c = State.Cycle01;
+            if (WeaponMoves.Crossed(cyclePrev, c, WeaponMoves.BoltOpenAt)) Play(data.boltOpenClip, Random.Range(0.97f, 1.03f));
+            if (WeaponMoves.Crossed(cyclePrev, c, WeaponMoves.BoltEjectAt)) Eject();
+            if (WeaponMoves.Crossed(cyclePrev, c, WeaponMoves.BoltCloseAt)) Play(data.boltCloseClip, Random.Range(0.97f, 1.03f));
+            cyclePrev = c;
+            return WeaponMoves.BoltCycle(c);
         }
 
-        void OnReloadStarted()
+        /// <summary>Pistol: the slide kicks with each shot and locks back on the last round until the reload lets it go.</summary>
+        WeaponMoves.Pose SlideMoves()
         {
-            Play(data.reloadClip, 1f);
-            if (motion) motion.Reload(data.tuning.reloadTime);
+            var p = WeaponMoves.Rest;
+            var r = State.Reloading ? State.Reload01 : 1f;
+            if (State.Reloading)
+            {
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.MagOutAt)) Play(data.unloadClip, 1f);
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.MagInAt)) Play(data.loadClip, 1f);
+                if (WeaponMoves.Crossed(reloadPrev, r, WeaponMoves.SlideReleaseAt)) Play(data.releaseClip, 1f);
+                reloadPrev = r;
+                p = WeaponMoves.PistolReload(r);
+            }
+            var locked = State.Ammo == 0 && (!State.Reloading || r < WeaponMoves.SlideReleaseAt);
+            p.Slide = locked ? 1f : WeaponMoves.SlideKick(Mathf.Clamp01(sinceShot / 0.11f));
+            return p;
+        }
+
+        void Eject()
+        {
+            chamberSpent = false;
+            if (shells && player) shells.Eject(ejectPort, viewCamera, player.Camera, player.Motor.Velocity);
         }
 
         void Play(AudioClip clip, float pitch)

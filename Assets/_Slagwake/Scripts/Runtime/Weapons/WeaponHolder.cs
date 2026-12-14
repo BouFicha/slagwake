@@ -25,6 +25,7 @@ namespace Slagwake
         ViewmodelMotion motion;
         int current, pending = -1;
         float lower01, sprint01;
+        bool raising;
 
         void Awake()
         {
@@ -56,12 +57,19 @@ namespace Slagwake
                 current = pending;
                 pending = -1;
                 Current.gameObject.SetActive(true);
+                raising = true;
                 Switched?.Invoke(Current);
+            }
+
+            if (raising && lower01 <= 0f)
+            {
+                raising = false; // the new gun comes up a touch too far and settles
+                if (motion) motion.Impulse(new Vector3(0f, -0.12f, 0f), new Vector3(45f, 0f, -18f));
             }
 
             var t = Current.Data.tuning;
             var sprinting = player.Motor.Sprinting;
-            sprint01 = Mathf.MoveTowards(sprint01, sprinting ? 1f : 0f, dt * 5f);
+            sprint01 = Mathf.MoveTowards(sprint01, sprinting ? 1f : 0f, dt * 4f);
             var wantAim = !frozen && input.AimHeld && !sprinting && lower01 < 0.1f && !Current.State.Reloading;
             Aim01 = Mathf.MoveTowards(Aim01, wantAim ? 1f : 0f, dt / Mathf.Max(0.01f, t.aimTime));
             var ease = Aim01 * Aim01 * (3f - 2f * Aim01);
@@ -75,14 +83,20 @@ namespace Slagwake
             Current.Tick(input, allowFire, Aim01, dt);
             if (motion) motion.AimWeight = ease;
 
-            // pose: hip <-> sights, then lowered for switching and swung aside for sprinting
+            // pose: hip <-> sights, then the gun's own move (bolt, reload), swung aside to sprint, dropped to switch
             var w = Current.transform;
             var pos = Vector3.Lerp(Current.hipPosition, Current.aimPosition, ease);
             var rot = Quaternion.Slerp(Quaternion.Euler(Current.hipEuler), Quaternion.Euler(Current.aimEuler), ease);
-            pos += new Vector3(-0.03f, -0.06f, -0.03f) * sprint01 + new Vector3(0f, -0.28f, -0.05f) * lower01;
-            rot = Quaternion.Euler(18f * sprint01 + 50f * lower01, -28f * sprint01, 14f * sprint01) * rot;
+            var move = Current.Pose;
+            var drop = WeaponMoves.Lower(lower01);
+            var run = WeaponMoves.Seg(sprint01, 0f, 1f);
+            var hip = 1f - ease; // raising the sights straightens the gun even mid-cycle
+            pos += move.Position * hip + drop.Position + new Vector3(-0.035f, -0.065f, -0.035f) * run;
+            rot = Quaternion.Euler(move.Euler * hip + drop.Euler + new Vector3(16f, -30f, 16f) * run) * rot;
             w.localPosition = pos;
             w.localRotation = rot;
+            // through the scope the gun is hidden: working the bolt still shifts the sight picture
+            cameraRig.Sway = Scoped ? move.Euler * 0.12f : Vector3.zero;
         }
 
         void Select(int index)

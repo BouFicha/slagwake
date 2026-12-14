@@ -16,6 +16,8 @@ namespace Slagwake
         public bool Reloading => reloadLeft > 0f;
         /// <summary>True while the gun can't fire yet after a shot (bolt cycling, slide returning).</summary>
         public bool Cycling => cooldown > 0f;
+        /// <summary>0 right after a shot, 1 when the gun is ready again.</summary>
+        public float Cycle01 => Cycling ? 1f - cooldown / t.fireInterval : 1f;
         /// <summary>0 at reload start, 1 when done.</summary>
         public float Reload01 => Reloading ? 1f - reloadLeft / t.reloadTime : 1f;
 

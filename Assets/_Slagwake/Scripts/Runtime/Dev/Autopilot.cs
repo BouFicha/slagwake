@@ -72,7 +72,7 @@ namespace Slagwake
             {
                 var dist = Vector3.Distance(cam.position, enemy.transform.position);
                 lookAt = enemy.transform.position + Vector3.up * (dist < 15f ? 1.62f : 1.25f);
-                aim = dist > 9f;
+                aim = dist > 9f && !(holder && holder.Current.State.Cycling); // come off the scope to work the bolt
                 strafeTimer -= dt;
                 if (strafeTimer <= 0f)
                 {
