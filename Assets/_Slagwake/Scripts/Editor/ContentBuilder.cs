@@ -350,10 +350,18 @@ namespace Slagwake.Editor
         static Material Blued(Material m, string modelId)
         {
             var tex = m && m.HasProperty("baseColorTexture") ? m.GetTexture("baseColorTexture") : null;
-            var blued = tex ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{BuildKit.Baked}/Guns/{tex.name.Split("_diff_")[0]}_blued.png") : null;
+            var stem = tex ? $"{BuildKit.Baked}/Guns/{tex.name.Split("_diff_")[0]}" : null;
+            var blued = tex ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{stem}_blued.png") : null;
             if (!blued) return m;
             var copy = new Material(m) { name = $"VM_{modelId}_{m.name}" };
             copy.SetTexture("baseColorTexture", blued);
+            var rough = AssetDatabase.LoadAssetAtPath<Texture2D>($"{stem}_arm_blued.png");
+            if (rough && copy.HasProperty("metallicRoughnessTexture"))
+            {
+                copy.SetTexture("metallicRoughnessTexture", rough);
+                copy.SetTexture("occlusionTexture", rough); // same packing as glTF wants: occlusion in R
+                copy.EnableKeyword("_OCCLUSION");
+            }
             return Asset(copy, $"{Generated}/Materials/{copy.name}.mat");
         }
 

@@ -87,8 +87,8 @@ namespace Slagwake
             var hold = Seg(t, 0f, 0.16f) - Seg(t, 0.8f, 1f);
             var p = new Pose
             {
-                Position = new Vector3(-0.015f, -0.005f, 0.015f) * hold + new Vector3(0f, 0f, -0.006f) * Bump(t, 0.43f, 0.03f),
-                Euler = new Vector3(-2f, -5f, 20f) * hold + new Vector3(1.5f, 0f, 0f) * Bump(t, 0.78f, 0.03f),
+                Position = new Vector3(-0.02f, 0f, 0.02f) * hold + new Vector3(0f, 0f, -0.006f) * Bump(t, 0.43f, 0.03f),
+                Euler = new Vector3(-4f, -14f, 36f) * hold + new Vector3(1.5f, 0f, 0f) * Bump(t, 0.78f, 0.03f),
                 BoltLift = Seg(t, BoltOpenAt, 0.26f) - Seg(t, 0.66f, 0.78f),
                 BoltBack = Seg(t, 0.26f, 0.43f) - Seg(t, BoltCloseAt, 0.64f),
             };
@@ -102,8 +102,8 @@ namespace Slagwake
             var tilt = Seg(t, 0f, 0.14f) - Seg(t, 0.84f, 1f);
             var p = new Pose
             {
-                Position = new Vector3(-0.03f, 0f, 0.02f) * tilt + new Vector3(0f, -0.006f, 0f) * Bump(t, 0.6f, 0.04f),
-                Euler = new Vector3(-6f, -10f, 30f) * tilt + new Vector3(2f, 0f, 0f) * Bump(t, 0.6f, 0.04f)
+                Position = new Vector3(-0.035f, 0.005f, 0.03f) * tilt + new Vector3(0f, -0.006f, 0f) * Bump(t, 0.6f, 0.04f),
+                Euler = new Vector3(-8f, -16f, 40f) * tilt + new Vector3(2f, 0f, 0f) * Bump(t, 0.6f, 0.04f)
                         + new Vector3(2f, 0f, 0f) * Bump(t, 0.82f, 0.025f),
                 BoltLift = Seg(t, LoadOpenAt, 0.12f) - Seg(t, 0.79f, 0.84f),
                 BoltBack = Seg(t, 0.12f, 0.2f) - Seg(t, LoadCloseAt, 0.78f),

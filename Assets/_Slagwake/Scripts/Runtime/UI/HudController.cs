@@ -164,9 +164,17 @@ namespace Slagwake
         /// <summary>Hide the whole HUD (menus, cutscenes).</summary>
         public void SetVisible(bool on) => root.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
 
+        /// <summary>Clean footage: everything off but the scope picture.</summary>
+        public void SetClean(bool on)
+        {
+            foreach (var child in root.Children())
+                if (child != scope) child.style.display = on ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
         // ---------------------------------------------------------------- per frame
 
-        void Update()
+        // after every Update: the scope overlay must flip on the same frame the gun hides or shows
+        void LateUpdate()
         {
             var dt = Time.unscaledDeltaTime;
             if (!player) return;

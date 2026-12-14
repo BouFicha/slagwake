@@ -91,8 +91,8 @@ namespace Slagwake
             var drop = WeaponMoves.Lower(lower01);
             var run = WeaponMoves.Seg(sprint01, 0f, 1f);
             var hip = 1f - ease; // raising the sights straightens the gun even mid-cycle
-            pos += move.Position * hip + drop.Position + new Vector3(-0.035f, -0.065f, -0.035f) * run;
-            rot = Quaternion.Euler(move.Euler * hip + drop.Euler + new Vector3(16f, -30f, 16f) * run) * rot;
+            pos += move.Position * hip + drop.Position + new Vector3(-0.02f, -0.05f, -0.04f) * run;
+            rot = Quaternion.Euler(move.Euler * hip + drop.Euler + new Vector3(10f, -14f, 28f) * run) * rot;
             w.localPosition = pos;
             w.localRotation = rot;
             // through the scope the gun is hidden: working the bolt still shifts the sight picture
