@@ -640,6 +640,75 @@ namespace Slagwake.Editor
 
         // ---------------------------------------------------------------- soldier
 
+        /// <summary>
+        /// Bodies and colliders on the soldier's main bones (Unity's usual eleven), sleeping until he dies; Ragdoll
+        /// ties them with joints at the pose he dies in. Sizes are metres, turned into each bone's own units.
+        /// </summary>
+        static void BuildRagdoll(GameObject go, GameObject model, Animator animator)
+        {
+            Transform B(string n) => FindDeep(model.transform, n) ?? throw new System.Exception($"soldier bone {n} missing");
+            var parts = new (string bone, string end, int parent, float mass, float radius, Vector2 limit)[]
+            {
+                ("DEF-hips", "DEF-spine.002", -1, 12f, 0.13f, default),
+                ("DEF-spine.003", "DEF-neck", 0, 12f, 0.15f, new Vector2(10f, 20f)),
+                ("DEF-head", null, 1, 5f, 0.12f, new Vector2(20f, 35f)),
+                ("DEF-upper_arm.L", "DEF-forearm.L", 1, 2.5f, 0.055f, new Vector2(30f, 70f)),
+                ("DEF-forearm.L", "DEF-hand.L", 3, 1.6f, 0.045f, new Vector2(20f, 70f)),
+                ("DEF-upper_arm.R", "DEF-forearm.R", 1, 2.5f, 0.055f, new Vector2(30f, 70f)),
+                ("DEF-forearm.R", "DEF-hand.R", 5, 1.6f, 0.045f, new Vector2(20f, 70f)),
+                ("DEF-thigh.L", "DEF-shin.L", 0, 7f, 0.075f, new Vector2(15f, 50f)),
+                ("DEF-shin.L", "DEF-foot.L", 7, 4f, 0.055f, new Vector2(10f, 60f)),
+                ("DEF-thigh.R", "DEF-shin.R", 0, 7f, 0.075f, new Vector2(15f, 50f)),
+                ("DEF-shin.R", "DEF-foot.R", 9, 4f, 0.055f, new Vector2(10f, 60f)),
+            };
+            var bodies = new Rigidbody[parts.Length];
+            var axes = new Vector3[parts.Length];
+            for (var i = 0; i < parts.Length; i++)
+            {
+                var (boneName, endName, _, mass, radius, _) = parts[i];
+                var bone = B(boneName);
+                var unit = 1f / Mathf.Max(1e-4f, bone.lossyScale.x); // metres -> the bone's own units
+                var rb = bone.gameObject.AddComponent<Rigidbody>();
+                rb.mass = mass;
+                rb.isKinematic = true;
+                rb.angularDamping = 0.6f;
+                bodies[i] = rb;
+                if (endName == null)
+                {
+                    var sphere = bone.gameObject.AddComponent<SphereCollider>();
+                    sphere.center = new Vector3(0f, 0.09f * unit, 0f);
+                    sphere.radius = radius * unit;
+                    sphere.enabled = false;
+                    axes[i] = Vector3.up;
+                    continue;
+                }
+                var end = bone.InverseTransformPoint(B(endName).position);
+                var a = Mathf.Abs(end.x) > Mathf.Abs(end.y) ? (Mathf.Abs(end.x) > Mathf.Abs(end.z) ? 0 : 2) : (Mathf.Abs(end.y) > Mathf.Abs(end.z) ? 1 : 2);
+                var capsule = bone.gameObject.AddComponent<CapsuleCollider>();
+                capsule.direction = a;
+                capsule.center = end * 0.5f;
+                capsule.radius = radius * unit;
+                capsule.height = end.magnitude + 2f * radius * unit;
+                capsule.enabled = false;
+                axes[i] = end.normalized;
+            }
+            var rag = go.AddComponent<Ragdoll>();
+            Set(rag, "animator", animator);
+            SetArray(rag, "bodies", bodies.Cast<Object>().ToArray());
+            var so = new SerializedObject(rag);
+            var parents = so.FindProperty("parents");
+            var limits = so.FindProperty("limits");
+            var axesProp = so.FindProperty("axes");
+            parents.arraySize = limits.arraySize = axesProp.arraySize = parts.Length;
+            for (var i = 0; i < parts.Length; i++)
+            {
+                parents.GetArrayElementAtIndex(i).intValue = parts[i].parent;
+                limits.GetArrayElementAtIndex(i).vector2Value = parts[i].limit;
+                axesProp.GetArrayElementAtIndex(i).vector3Value = axes[i];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         const string SoldierFbx = "Soldier/ash_legion_soldier.fbx";
 
         static AnimatorController BuildSoldierAnimator()
@@ -781,6 +850,8 @@ namespace Slagwake.Editor
             var sphere = head.AddComponent<SphereCollider>();
             sphere.radius = 0.13f;
             head.AddComponent<HitZone>().head = true;
+
+            BuildRagdoll(go, model, animator);
 
             go.AddComponent<Health>();
             var enemy = go.AddComponent<Enemy>();
