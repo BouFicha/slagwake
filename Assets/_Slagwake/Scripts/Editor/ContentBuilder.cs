@@ -539,6 +539,7 @@ namespace Slagwake.Editor
             Set(rig, "rounds", rounds);
             Set(rig, "roundsTravel", clip.InverseTransformVector(-up * 0.085f));
             Set(rig, "clipSpot", Grasp("HandOnClip", rounds, lowest + up * (pitch * 4f + 0.03f)));
+            clip.gameObject.SetActive(false); // the rig shows it while loading; hidden, it stays out of map shots too
         }
 
         /// <summary>The pistol: the slide kicks back with each shot and the magazine drops out and goes home on a reload.</summary>

@@ -68,6 +68,7 @@ namespace Slagwake.Editor
             Trains(k);
             Hills(k);
             Mission(k);
+            Dressing(k);
             Viewpoints(k);
             return k.Save();
         }
@@ -301,6 +302,29 @@ namespace Slagwake.Editor
             hold.reinforcements = waves;
             hold.onStart = new[] { Veil("Kill the man in the yard. The train leaves on time.", 2f) };
             hold.onDone = new[] { Hale("Cars are uncoupled. That ash isn't going anywhere.") };
+        }
+
+        /// <summary>
+        /// Weeds in the gravel off the tracks, dry grass and scrub on the bare patches of the snowy hills, junk by the
+        /// sheds, a car by the station, the telegraph line along the yard, light snow at dusk and the front to the east.
+        /// </summary>
+        static void Dressing(MapKit k)
+        {
+            float N(float x, float z) => Fbm(x / 13f, z / 13f); // the noise the terrain paint uses
+            k.Cover(new Rect(-230, -110, 420, 220), 60f,
+                ("grass", 1f, (x, z, slope) => Mathf.Abs(z) > 15f && Mathf.Abs(z) < 47f ? 0.7f * S(0.5f, 0.4f, N(x, z))
+                    : Mathf.Abs(z) >= 47f && slope < 34f ? 1.2f * S(0.55f, 0.7f, N(x, z)) : 0f));
+            k.Scatter(new Rect(-220, -105, 400, 210), 160, 30f, (x, z) => Mathf.Abs(z) > 50f,
+                ("tree_stump_02", 0.8f, 1.2f, true, 0.12f), ("dead_tree_trunk", 0.9f, 1.3f, true, 0.05f), ("dry_branches_medium_01", 0.9f, 1.4f, false, 0.02f),
+                ("boulder_01", 0.7f, 1.4f, true, 0.25f), ("namaqualand_boulder_02", 0.6f, 1.1f, true, 0.2f), ("bark_debris_01", 1f, 1.5f, false, 0.02f));
+            foreach (var p in new[] { new Vector3(-60, 0, -40), new Vector3(-92, 0, -20), new Vector3(-58, 0, -20), new Vector3(36, 0, 24), new Vector3(76, 0, 24), new Vector3(-36, 0, -36), new Vector3(0, 0, -36) })
+                k.Litter(p, 3.5f, 5, "wooden_bucket_02", "metal_toolbox", "oil_tin", "can_rusted", "rusted_wheel_rim_02", "wicker_basket_01", "wooden_bucket_01");
+            k.PropFit("covered_car", k.T(-14f, -38.5f), 92f);
+            k.PropFit("industrial_storage_cart", k.T(40f, 23.5f), 8f);
+            k.PropFit("portable_welding_cart", k.T(70f, 24f), 200f);
+            k.Wires(32f, new Vector2(-215f, 18.5f), new Vector2(175f, 18.5f));
+            k.Weather("Snow", new Color(0.92f, 0.86f, 0.84f, 0.75f), 450f, new Vector2(0.025f, 0.05f), 0.9f, new Vector3(-0.5f, 0f, 0.2f));
+            k.Front(80f, new Color(1f, 0.6f, 0.35f), 0.3f, 0.45f);
         }
 
         static void Viewpoints(MapKit k)

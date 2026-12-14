@@ -25,6 +25,15 @@ namespace Slagwake.Editor
                 t.textureCompression = TextureImporterCompression.CompressedHQ;
                 return;
             }
+            if (assetPath.Contains("/Baked/Grass/"))
+            {
+                // terrain grass cards: clean edges and clumps that keep their body in the distance
+                t.alphaIsTransparency = true;
+                t.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+                t.mipMapsPreserveCoverage = true;
+                t.alphaTestReferenceValue = 0.5f;
+                return;
+            }
             if (name.Contains("_nor_gl")) t.textureType = TextureImporterType.NormalMap;
             else if (name.Contains("_ms_") || name.Contains("_arm_") || name.Contains("_rough_") || name.Contains("_metal_"))
                 t.sRGBTexture = false;

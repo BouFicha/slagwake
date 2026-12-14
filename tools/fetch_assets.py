@@ -8,12 +8,15 @@
   for zips). Files that are already there and match are skipped, so running it again is cheap.
 - Poly Haven "arm" maps (R ambient occlusion, G roughness, B metal) are repacked for URP Lit as "_ms" maps:
   R metal, G occlusion, A smoothness. Needs Pillow and numpy.
+- Foliage glTFs (assets.json "cutouts") ship their colour as JPG with the alpha in a separate map: both go into
+  one PNG (with the dry colour where asked) and the glTF is pointed at it as a cutout (alphaMode MASK).
 
 Only the .meta files of the downloaded assets are committed (see .gitignore), so GUIDs stay stable.
 """
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -63,19 +66,38 @@ def download(url, path, md5=None, sha256=None):
 
 
 def plan_polyhaven(ph):
-    """Yield (url, dest path, md5) for every Poly Haven file, plus arm maps to pack."""
-    jobs, packs = [], []
+    """Yield (url, dest path, md5) for every Poly Haven file, plus arm maps to pack and foliage to cut out."""
+    jobs, packs, cutouts = [], [], []
     base = os.path.join(DEST, "PolyHaven")
 
     def files(asset_id):
         return json.loads(http(f"{API}/files/{asset_id}"))
 
     for asset_id, res in ph["models"].items():
-        g = files(asset_id)["gltf"][res]["gltf"]
+        listing = files(asset_id)
+        g = listing["gltf"][res]["gltf"]
         folder = os.path.join(base, "Models", asset_id)
-        jobs.append((g["url"], os.path.join(folder, os.path.basename(g["url"])), g["md5"]))
+        gltf_path = os.path.join(folder, os.path.basename(g["url"]))
+        jobs.append((g["url"], gltf_path, g["md5"]))
         for rel, f in g["include"].items():
             jobs.append((f["url"], os.path.join(folder, *rel.split("/")), f["md5"]))
+        if asset_id not in ph.get("cutouts", {}):
+            continue
+        for rel in g["include"]:
+            m = re.fullmatch(rf"textures/{asset_id}_(.*)diff_{res}\.jpg", rel)
+            alpha = m and next((k for k in listing if k.lower() == f"{m.group(1)}alpha"), None)
+            if not alpha:
+                continue
+            a = listing[alpha][res]["png"]
+            a_path = os.path.join(CACHE, "alpha", f"{asset_id}_{m.group(1)}alpha_{res}.png")
+            jobs.append((a["url"], a_path, a["md5"]))
+            colour = os.path.join(folder, *rel.split("/"))
+            dry = f"{m.group(1)}dry_diff"
+            if ph["cutouts"][asset_id] == "dry" and dry in listing:
+                d = listing[dry][res]["jpg"]
+                colour = os.path.join(CACHE, "alpha", f"{asset_id}_{dry}_{res}.jpg")
+                jobs.append((d["url"], colour, d["md5"]))
+            cutouts.append((colour, a_path, gltf_path, rel))
 
     for asset_id, res in ph["textures"].items():
         f = files(asset_id)
@@ -112,7 +134,31 @@ def plan_polyhaven(ph):
     for asset_id, res in ph["hdris"].items():
         item = files(asset_id)["hdri"][res]["hdr"]
         jobs.append((item["url"], os.path.join(base, "HDRI", f"{asset_id}_{res}.hdr"), item["md5"]))
-    return jobs, packs
+    return jobs, packs, cutouts
+
+
+def cutout(colour, alpha, gltf_path, rel):
+    """Colour and alpha in one PNG beside the JPG; the glTF's image becomes it and its materials cut out."""
+    from PIL import Image
+    png_rel = rel[:-len(".jpg")] + "a.png"
+    out = os.path.join(os.path.dirname(gltf_path), *png_rel.split("/"))
+    if not os.path.exists(out) or os.path.getmtime(out) < max(os.path.getmtime(colour), os.path.getmtime(alpha)):
+        rgb = Image.open(colour).convert("RGB")
+        rgb.putalpha(Image.open(alpha).convert("L").resize(rgb.size))
+        rgb.save(out, optimize=True)
+    g = json.load(open(gltf_path, encoding="utf-8"))
+    images = [i for i, img in enumerate(g["images"]) if img.get("uri") == rel]
+    if not images:
+        return "skip"  # already pointed at the PNG
+    for i in images:
+        g["images"][i].update(uri=png_rel, mimeType="image/png")
+    textures = {t for t, tex in enumerate(g["textures"]) if tex["source"] in images}
+    for mat in g["materials"]:
+        if mat.get("pbrMetallicRoughness", {}).get("baseColorTexture", {}).get("index") in textures:
+            mat.update(alphaMode="MASK", alphaCutoff=0.5)
+    with open(gltf_path, "w", encoding="utf-8") as f:
+        json.dump(g, f)
+    return "got"
 
 
 def pack_ms(arm_path, out_path):
@@ -164,7 +210,7 @@ def main():
         write_credits(spec)
         return
     print("Asking Poly Haven for the file list...")
-    jobs, packs = plan_polyhaven(spec["polyhaven"])
+    jobs, packs, cutouts = plan_polyhaven(spec["polyhaven"])
     zips = [(z["url"], os.path.join(CACHE, name + ".zip"), None, z.get("sha256"), name)
             for name, z in spec["zips"].items()]
 
@@ -192,6 +238,8 @@ def main():
 
     packed = [pack_ms(a, o) for a, o in packs if os.path.exists(a)]
     print(f"packed {packed.count('got')} metallic maps ({packed.count('skip')} up to date)")
+    cut = [cutout(*c) for c in cutouts if all(os.path.exists(p) for p in c[:3])]
+    print(f"cut out {cut.count('got')} foliage textures ({cut.count('skip')} up to date)")
 
     if failed:
         print("FAILED:\n  " + "\n  ".join(failed))

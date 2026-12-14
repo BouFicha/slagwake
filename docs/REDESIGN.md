@@ -30,11 +30,20 @@ Operation **Slagwake**, 1951. The Ash Legion, a gas-masked militia, has seized t
 - [x] F. Audio: gunshots, reloads, footsteps, ambience, menu march. Synthesised by `tools/make_audio.py` (no third-party sound)
 - [x] G. Polish, tests, Windows build, gameplay video, preview page update
 
+## AAA pass (started 2026-12-14): issues #38 to #41
+
+The owner asked for weapon animation that feels like a modern war shooter, fuller maps, and a trailer with sound effects and a thriller score. Built from our own parts and timings. No other game's assets, names or levels.
+
+- [x] #38 Weapon feel (PR #42). Two-bone IK hand works the bolt and loads stripper clips. Pistol slide and magazine animate. Brass is ejected. Sway, bob and recoil run on springs (`WeaponMoves`, `WeaponRig`, `ArmIK`, `Spring3`). Gun steel is blued, roughened and occluded.
+- [x] #39 Ragdoll deaths (PR #43). `Ragdoll` puts eleven sleeping bone bodies on the soldier prefab. The PlayMode test kills a soldier in M1.
+- [x] #40 Maps: ground cover (terrain grass cards, ferns), debris, poles and wires, snow and ash, distant guns
+- [ ] #41 Trailer: `tools/make_trailer.py` (score, cards, shots, sheets, cut)
+
 ## Known gaps (next session)
 
 - Play each mission by hand: soldier accuracy, the Rail Depot hold-out timing, objective pacing. Only the autopilot has played them.
 - M2 Rail Depot hills read brown under the dusk sun; the snow layer needs more coverage or a cooler tint.
-- The rifle's scope and parts of the receiver read light grey in daylight: their ARM map does not mark them as metal, so the bluing bake skips them.
+- The rifle's scope read light grey in daylight. The cause was grazing sky reflections, not missing metal marks. The bake now raises roughness on steel and lowers its occlusion (`METAL_ROUGH`, `METAL_AO`). Check it in daylight play.
 - The pistol aim pose (sight line turned through the eyes) is new; check it in play.
 - Searchlight beams still show faint bands between their shells.
 
@@ -47,3 +56,7 @@ Operation **Slagwake**, 1951. The Ash Legion, a gas-masked militia, has seized t
 - Tests: EditMode via `tools/compile_check.py --tests` and `tools/unity_batch.py --tests EditMode`; PlayMode (each built scene loads and runs clean) via `--tests PlayMode`.
 - Sky direction: each HDRI's sun sits at azimuth 35.7 (kloppenheim_02), 35.9 (industrial_sunset_02), 34.7 (qwantani_dawn) with rotation 0, and the skybox shows it at `azimuth - _Rotation` (measured by `Shots.SkyProbe`). So `rotation = a0 - wanted azimuth`. Reflections come from `SkyReflection` (rotated to match, sun clamped), not from the raw HDRI.
 - Terrain sun: in M3 the side walls shade the battery from an eastern sun; light from the south-east (up the valley) clears them.
+- Foliage glTFs from Poly Haven ship their colour as a JPG with no alpha. The `cutouts` list in `tools/assets.json` makes `fetch_assets.py` merge the separate Alpha map (and the dry colour, for grass) into `*_diff_1ka.png` and switch the glTF to MASK. Add any new foliage model to that list.
+- Ground grass is terrain grass cards. `bake_assets.py grass` cuts five clumps out of grass_medium_01's atlas, and `MapKit.Cover` places them with per-square-metre rules. Set pieces with more than 1500 triangles are never used as details.
+- Nothing grows or gets scattered where a downward ray hits a collider first (`MapKit.Open`). Dress a map after its structures and soldiers are placed.
+- Trailer shots: DevBoot's `-sw-cam`/`-sw-cam2` (y `~h` means h metres above the ground), `-sw-fov`, `-sw-skip` and `-sw-audio` (AudioRenderer WAV) drive `make_trailer.py shots`.
